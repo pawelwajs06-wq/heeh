@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>LotusRP Loading</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="stage">
+        <div class="bg-image"></div>
+        <div class="bg-gradient"></div>
+        <div class="bg-fade"></div>
+        <div class="bg-dim"></div>
+        <div class="red-glow"></div>
+
+        <img class="logo" src="assets/logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="LotusRP">
+
+        <h1 class="title">WCHODZENIE NA LOTUSRP...</h1>
+
+        <div class="tabs">
+            <div class="tab-glow-layer tab-active-glow" data-for="team"></div>
+            <button class="tab-btn tab-team active" data-tab="team">TEAM</button>
+            <button class="tab-btn tab-stats" data-tab="statistics">STATISTICS</button>
+        </div>
+
+        <div class="panel panel-team active">
+            <div class="team-card">
+                <div class="team-members" id="teamMembers"></div>
+                <div class="team-dots" id="teamDots"></div>
+            </div>
+        </div>
+
+        <div class="panel panel-stats">
+            <div class="stat-card stat-players">
+                <div class="stat-label">PLAYERS ON SERVER:</div>
+                <div class="stat-value" id="statPlayers">0</div>
+            </div>
+            <div class="stat-card stat-discord">
+                <div class="stat-label">DISCORD MEMBERS:</div>
+                <div class="stat-value" id="statDiscord">0</div>
+            </div>
+        </div>
+
+        <div class="fun-tip">
+            <div class="fun-tip-header">FUN TIP:</div>
+            <div class="fun-tip-text" id="funTipText"></div>
+        </div>
+
+        <div class="loading-text">LOADING</div>
+        <div class="loading-percent-glow" id="loadingPercentGlow">0%</div>
+        <div class="loading-percent" id="loadingPercent">0%</div>
+        <div class="loading-bars-glow" id="loadingBarsGlow"></div>
+        <div class="loading-bars" id="loadingBars"></div>
+    </div>
+
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
