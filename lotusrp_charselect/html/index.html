@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>LotusRP Character Select</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="charselect" id="app">
+        <div class="charselect__vignette"></div>
+        <div class="charselect__glow"></div>
+        <div class="charselect__glow-bottom"></div>
+
+        <header class="charselect__header">
+            <div class="charselect__title-block">
+                <div class="charselect__icon-wrap">
+                    <svg class="charselect__icon" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2L9 9L2 10L7.5 14.5L6 22L12 18L18 22L16.5 14.5L22 10L15 9L12 2Z"
+                              stroke="#FF4058" stroke-width="2" stroke-linejoin="round" fill="rgba(255,64,88,0.15)"/>
+                    </svg>
+                </div>
+                <div class="charselect__title-text">
+                    <div class="charselect__kicker">LotusRP</div>
+                    <h1 class="charselect__title" id="title">WYBÓR POSTACI</h1>
+                </div>
+            </div>
+        </header>
+
+        <main class="charselect__main" id="main">
+            <section class="char-card char-card--filled" id="charCard">
+                <div class="char-card__name" id="charName">—</div>
+
+                <div class="char-card__details" id="charDetails"></div>
+
+                <div class="char-card__empty-hint" id="emptyHint">
+                    Kliknij <strong>Stwórz nową</strong> aby zacząć
+                </div>
+            </section>
+        </main>
+
+        <div class="preview-hint" id="previewHint">
+            <div class="preview-hint__row">
+                <span class="preview-hint__key">LPM</span>
+                <span class="preview-hint__desc">przeciągnij aby obrócić</span>
+            </div>
+            <div class="preview-hint__row">
+                <span class="preview-hint__key">SCROLL</span>
+                <span class="preview-hint__desc">przybliż / oddal</span>
+            </div>
+        </div>
+
+        <footer class="charselect__footer">
+            <div class="charselect__slots" id="slots"></div>
+
+            <div class="charselect__actions" id="actions">
+                <button class="btn btn--green" id="btnSelect">
+                    <span>WYBIERZ POSTAĆ</span>
+                </button>
+                <button class="btn btn--red" id="btnCreate">
+                    <span>STWÓRZ NOWĄ</span>
+                </button>
+            </div>
+        </footer>
+
+        <div class="toast" id="toast"></div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

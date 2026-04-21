@@ -1,0 +1,192 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: transparent;
+    font-family: 'Poppins', sans-serif;
+}
+
+.splash {
+    position: fixed;
+    inset: 0;
+    background: #11070B;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+    z-index: 99999;
+    pointer-events: none;
+}
+
+.splash.is-visible {
+    opacity: 1;
+    visibility: visible;
+}
+
+.splash.is-hiding {
+    opacity: 0;
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+}
+
+.splash__glow-left {
+    position: absolute;
+    width: 1200px;
+    height: 800px;
+    left: -400px;
+    top: -200px;
+    background: #FF4058;
+    filter: blur(250px);
+    opacity: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    transition: opacity 1.2s ease;
+}
+
+.splash__glow-right {
+    position: absolute;
+    width: 1200px;
+    height: 800px;
+    right: -400px;
+    bottom: -200px;
+    background: #FF4058;
+    filter: blur(250px);
+    opacity: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    transition: opacity 1.2s ease 0.3s;
+}
+
+.splash.is-visible .splash__glow-left,
+.splash.is-visible .splash__glow-right {
+    opacity: 0.35;
+}
+
+.splash__inner {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 30px;
+    z-index: 10;
+}
+
+.splash__logo-wrap {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.splash__logo-wrap.is-showing {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.splash__logo {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 50px rgba(255, 64, 88, 0.6));
+}
+
+.splash__logo-shadow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, #FF4058 0%, transparent 70%);
+    filter: blur(60px);
+    opacity: 0.6;
+    z-index: 1;
+    animation: pulseGlow 2.5s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+    0%, 100% { opacity: 0.5; transform: scale(0.95); }
+    50% { opacity: 0.8; transform: scale(1.05); }
+}
+
+.splash__text-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.splash__text-wrap.is-showing {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.splash__welcome {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 500;
+    font-size: 28px;
+    letter-spacing: 12px;
+    color: rgba(255, 255, 255, 0.7);
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.splash__server {
+    position: relative;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 900;
+    font-size: 96px;
+    letter-spacing: 6px;
+    line-height: 1;
+    text-transform: uppercase;
+}
+
+.splash__server-shadow,
+.splash__server-main {
+    display: block;
+    position: relative;
+}
+
+.splash__server-shadow {
+    position: absolute;
+    inset: 0;
+    color: #FF4058;
+    filter: blur(22px);
+    opacity: 0.9;
+    z-index: 1;
+}
+
+.splash__server-main {
+    color: #FFFFFF;
+    z-index: 2;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FFDFE4 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 40px rgba(255, 64, 88, 0.4);
+}
+
+.debug-marker {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    background: lime;
+    color: black;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-family: monospace;
+    z-index: 999999;
+    border-radius: 3px;
+    pointer-events: none;
+}

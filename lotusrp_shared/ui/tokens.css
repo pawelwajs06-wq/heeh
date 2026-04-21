@@ -1,0 +1,35 @@
+:root {
+    --lotus-red: #FF4058;
+    --lotus-red-dark: #CC3345;
+    --lotus-red-glow: rgba(255, 64, 88, 0.55);
+    --lotus-red-border: rgba(255, 64, 88, 0.3);
+    --lotus-red-border-soft: rgba(255, 64, 88, 0.1);
+
+    --lotus-green: #40FF48;
+    --lotus-green-dark: #2AD731;
+
+    --lotus-bg: #11070B;
+    --lotus-bg-darker: #0A0507;
+    --lotus-surface: #1A0E13;
+    --lotus-surface-alt: #332729;
+    --lotus-input-bg: rgba(24, 24, 24, 0.8);
+    --lotus-input-border: rgba(255, 255, 255, 0.5);
+
+    --lotus-text: #FFFFFF;
+    --lotus-text-muted: rgba(255, 255, 255, 0.6);
+    --lotus-text-placeholder: #4B4B4B;
+
+    --lotus-radius-sm: 6px;
+    --lotus-radius-md: 13.19px;
+    --lotus-radius-lg: 20px;
+    --lotus-radius-pill: 999px;
+
+    --lotus-font: 'Poppins', system-ui, sans-serif;
+
+    --lotus-shadow-glow-red: 0 0 30px var(--lotus-red-glow);
+    --lotus-shadow-glow-red-strong: 0 -2.98px 18.64px var(--lotus-red);
+    --lotus-shadow-glow-green: 0 -2.98px 18.64px var(--lotus-green);
+    --lotus-shadow-card: 0 4px 30px rgba(0, 0, 0, 0.4);
+
+    --lotus-transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}

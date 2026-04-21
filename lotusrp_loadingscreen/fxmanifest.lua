@@ -8,6 +8,8 @@ version '2.0.0'
 loadscreen 'html/index.html'
 loadscreen_cursor_shape 'arrow'
 loadscreen_manual_shutdown 'yes'
+server_script 'server.lua'
+client_script 'client.lua'
 
 files {
     'html/index.html',

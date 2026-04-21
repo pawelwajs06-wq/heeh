@@ -1,0 +1,167 @@
+.lotus-bg-full {
+    position: fixed;
+    inset: 0;
+    background: var(--lotus-bg);
+    overflow: hidden;
+}
+
+.lotus-bg-red-glow {
+    position: absolute;
+    width: 1695px;
+    height: 1027px;
+    background: var(--lotus-red);
+    filter: blur(250px);
+    opacity: 0.55;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.lotus-bg-vignette {
+    position: absolute;
+    inset: 0;
+    background: var(--lotus-bg);
+    opacity: 0.8;
+    pointer-events: none;
+}
+
+.lotus-btn {
+    font-family: var(--lotus-font);
+    font-weight: 800;
+    font-size: 27px;
+    line-height: 1;
+    padding: 17px 40px;
+    border: none;
+    border-radius: var(--lotus-radius-sm);
+    cursor: pointer;
+    color: var(--lotus-text);
+    transition: transform var(--lotus-transition), box-shadow var(--lotus-transition), filter var(--lotus-transition);
+    letter-spacing: 0.5px;
+}
+
+.lotus-btn:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.1);
+}
+
+.lotus-btn:active {
+    transform: translateY(0);
+}
+
+.lotus-btn--green {
+    background: var(--lotus-green);
+    box-shadow: var(--lotus-shadow-glow-green);
+}
+
+.lotus-btn--green-outline {
+    background: var(--lotus-green-dark);
+    border: 3px solid rgba(219, 219, 219, 0.3);
+    box-sizing: border-box;
+}
+
+.lotus-btn--red {
+    background: var(--lotus-red);
+    box-shadow: var(--lotus-shadow-glow-red-strong);
+}
+
+.lotus-btn--ghost {
+    background: var(--lotus-surface-alt);
+    color: var(--lotus-text);
+}
+
+.lotus-input {
+    width: 100%;
+    height: 54px;
+    padding: 0 24px;
+    background: var(--lotus-input-bg);
+    border: 1px solid var(--lotus-input-border);
+    border-radius: var(--lotus-radius-md);
+    font-family: var(--lotus-font);
+    font-size: 16px;
+    font-weight: 300;
+    color: var(--lotus-text);
+    outline: none;
+    transition: border-color var(--lotus-transition), box-shadow var(--lotus-transition);
+}
+
+.lotus-input::placeholder {
+    color: var(--lotus-text-placeholder);
+    font-weight: 300;
+}
+
+.lotus-input:focus {
+    border-color: var(--lotus-red);
+    box-shadow: 0 0 0 3px var(--lotus-red-border-soft);
+}
+
+.lotus-label {
+    font-family: var(--lotus-font);
+    font-weight: 800;
+    font-size: 25px;
+    color: var(--lotus-text);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.lotus-card {
+    background: var(--lotus-bg);
+    border: 1px solid var(--lotus-red-border-soft);
+    border-radius: var(--lotus-radius-md);
+}
+
+.lotus-radio {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    padding: 6px 12px;
+    border-radius: var(--lotus-radius-sm);
+    transition: background var(--lotus-transition);
+}
+
+.lotus-radio:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.lotus-radio input {
+    display: none;
+}
+
+.lotus-radio__dot {
+    width: 10px;
+    height: 10px;
+    background: var(--lotus-surface-alt);
+    border-radius: 3px;
+    transition: background var(--lotus-transition), box-shadow var(--lotus-transition);
+}
+
+.lotus-radio input:checked ~ .lotus-radio__dot {
+    background: var(--lotus-red);
+    box-shadow: 0 -3px 18px var(--lotus-red);
+}
+
+.lotus-radio__label {
+    font-family: var(--lotus-font);
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--lotus-text);
+}
+
+.lotus-fade-in {
+    animation: lotusFadeIn 0.4s ease forwards;
+}
+
+.lotus-fade-out {
+    animation: lotusFadeOut 0.4s ease forwards;
+}
+
+@keyframes lotusFadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lotusFadeOut {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-10px); }
+}

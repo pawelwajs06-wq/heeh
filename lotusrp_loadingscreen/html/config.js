@@ -9,13 +9,13 @@ const LotusRPConfig = {
     ],
 
     funTips: [
-        "Pamiętaj o zachowaniu RP w każdej sytuacji na serwerze!",
-        "Używaj komendy /me do wyrażania emocji i akcji postaci.",
-        "Masz pytanie? Napisz do administratora na Discordzie.",
-        "Nowa postać ma 3 dni na naukę mechanik serwera.",
-        "Regulamin znajdziesz na naszej stronie discord.gg/lotusrp",
-        "Używaj /ooc tylko w naprawdę ważnych sytuacjach.",
-        "RDM i VDM to automatyczny ban - graj uczciwie!",
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+        "f",
+        "g",
     ],
 
     teamPerPage: 4,
@@ -25,7 +25,8 @@ const LotusRPConfig = {
     teamRotationSeconds: 6,
 
     stats: {
-        playersOnline: 1024,
         discordMembers: 100000,
     },
+
+    musicTitle: "SV!MR - LA FREESTYLE",
 };

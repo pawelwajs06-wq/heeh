@@ -1,3 +1,24 @@
+const customCursor = document.getElementById('customCursor');
+
+document.addEventListener('mousemove', (e) => {
+    if (customCursor) {
+        customCursor.style.left = e.clientX + 'px';
+        customCursor.style.top = e.clientY + 'px';
+    }
+});
+
+document.addEventListener('mouseover', (e) => {
+    if (customCursor && e.target.closest('.tab-btn, .audio-btn, .audio-progress-range, .audio-volume')) {
+        customCursor.classList.add('pointer');
+    }
+});
+
+document.addEventListener('mouseout', (e) => {
+    if (customCursor && e.target.closest('.tab-btn, .audio-btn, .audio-progress-range, .audio-volume')) {
+        customCursor.classList.remove('pointer');
+    }
+});
+
 const SEGMENT_COUNT = 36;
 
 function scaleStage() {
@@ -66,7 +87,6 @@ function formatNumber(n) {
     return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-document.getElementById('statPlayers').textContent = formatNumber(LotusRPConfig.stats.playersOnline);
 document.getElementById('statDiscord').textContent = formatNumber(LotusRPConfig.stats.discordMembers);
 
 const tipEl = document.getElementById('funTipText');
@@ -83,6 +103,54 @@ function rotateTip() {
 
 rotateTip();
 setInterval(rotateTip, LotusRPConfig.tipRotationSeconds * 1000);
+
+const bgMusic = document.getElementById('bgMusic');
+const playPauseBtn = document.getElementById('playPauseBtn');
+const playIcon = document.getElementById('playIcon');
+const pauseIcon = document.getElementById('pauseIcon');
+const audioProgressRange = document.getElementById('audioProgressRange');
+const audioVolume = document.getElementById('audioVolume');
+const audioTitle = document.getElementById('audioTitle');
+
+if (LotusRPConfig.musicTitle && audioTitle) {
+    audioTitle.textContent = LotusRPConfig.musicTitle;
+}
+
+if (bgMusic && audioVolume) {
+    bgMusic.volume = audioVolume.value;
+}
+
+if (playPauseBtn && bgMusic) {
+    playPauseBtn.addEventListener('click', () => {
+        if (bgMusic.paused) {
+            bgMusic.play();
+            playIcon.style.display = 'none';
+            pauseIcon.style.display = 'block';
+        } else {
+            bgMusic.pause();
+            playIcon.style.display = 'block';
+            pauseIcon.style.display = 'none';
+        }
+    });
+
+    bgMusic.addEventListener('timeupdate', () => {
+        if (bgMusic.duration) {
+            const percent = (bgMusic.currentTime / bgMusic.duration) * 100;
+            audioProgressRange.value = percent;
+        }
+    });
+
+    audioProgressRange.addEventListener('input', (e) => {
+        if (bgMusic.duration) {
+            const seekTime = (e.target.value / 100) * bgMusic.duration;
+            bgMusic.currentTime = seekTime;
+        }
+    });
+
+    audioVolume.addEventListener('input', (e) => {
+        bgMusic.volume = e.target.value;
+    });
+}
 
 const barsContainer = document.getElementById('loadingBars');
 const barsGlow = document.getElementById('loadingBarsGlow');
@@ -123,6 +191,10 @@ window.addEventListener('message', (e) => {
     if (!data || !data.eventName) return;
 
     switch (data.eventName) {
+        case 'updateLotusStats':
+            document.getElementById('statPlayers').textContent = `${data.players} / ${data.slots}`;
+            document.getElementById('statUptime').textContent = data.uptime;
+            break;
         case 'startInitFunctionOrder':
         case 'startDataFileEntries':
             totalToLoad = data.count || 0;
@@ -145,3 +217,12 @@ window.addEventListener('message', (e) => {
 });
 
 setProgress(0);
+
+const titleDots = document.getElementById('titleDots');
+let dotCount = 1;
+setInterval(() => {
+    if (titleDots) {
+        titleDots.textContent = '.'.repeat(dotCount);
+        dotCount = (dotCount % 3) + 1;
+    }
+}, 600);

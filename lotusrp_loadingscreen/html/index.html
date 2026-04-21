@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div id="customCursor" class="custom-cursor"></div>
+
     <div class="stage">
         <div class="bg-image"></div>
         <div class="bg-gradient"></div>
@@ -18,12 +20,12 @@
 
         <img class="logo" src="assets/logo.png" onerror="this.onerror=null;this.src='assets/logo.svg'" alt="LotusRP">
 
-        <h1 class="title">WCHODZENIE NA LOTUSRP...</h1>
+        <h1 class="title">WCHODZENIE NA LOTUSRP<span id="titleDots">...</span></h1>
 
         <div class="tabs">
             <div class="tab-glow-layer tab-active-glow" data-for="team"></div>
             <button class="tab-btn tab-team active" data-tab="team">TEAM</button>
-            <button class="tab-btn tab-stats" data-tab="statistics">STATISTICS</button>
+            <button class="tab-btn tab-stats" data-tab="stats">STATISTICS</button>
         </div>
 
         <div class="panel panel-team active">
@@ -35,8 +37,12 @@
 
         <div class="panel panel-stats">
             <div class="stat-card stat-players">
-                <div class="stat-label">PLAYERS ON SERVER:</div>
-                <div class="stat-value" id="statPlayers">0</div>
+                <div class="stat-label">PLAYERS / SLOTS:</div>
+                <div class="stat-value" id="statPlayers">0 / 0</div>
+            </div>
+            <div class="stat-card stat-uptime">
+                <div class="stat-label">SERVER UPTIME:</div>
+                <div class="stat-value" id="statUptime">0h 0m</div>
             </div>
             <div class="stat-card stat-discord">
                 <div class="stat-label">DISCORD MEMBERS:</div>
@@ -47,6 +53,22 @@
         <div class="fun-tip">
             <div class="fun-tip-header">FUN TIP:</div>
             <div class="fun-tip-text" id="funTipText"></div>
+        </div>
+
+        <div class="audio-player">
+            <div class="audio-controls-row">
+                <button class="audio-btn" id="playPauseBtn">
+                    <svg id="playIcon" style="display:none;" viewBox="0 0 24 24" width="24" height="24" fill="#FF4058"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="pauseIcon" viewBox="0 0 24 24" width="24" height="24" fill="#FF4058"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                <input type="range" class="audio-progress-range" id="audioProgressRange" min="0" max="100" step="0.1" value="0">
+                <div class="volume-container">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="rgba(255, 64, 88, 0.8)"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                    <input type="range" class="audio-volume" id="audioVolume" min="0" max="1" step="0.01" value="0.15">
+                </div>
+            </div>
+            <div class="audio-title" id="audioTitle">Ladowanie muzyki...</div>
+            <audio id="bgMusic" src="assets/music.mp3" autoplay loop></audio>
         </div>
 
         <div class="loading-text">LOADING</div>

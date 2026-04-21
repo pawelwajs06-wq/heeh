@@ -3,6 +3,7 @@
     padding: 0;
     box-sizing: border-box;
     user-select: none;
+    cursor: none !important;
 }
 
 html, body {
@@ -12,6 +13,25 @@ html, body {
     background: #11070B;
     font-family: 'Poppins', sans-serif;
     color: #FFFFFF;
+}
+
+.custom-cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 32px;
+    height: 32px;
+    background: url('assets/cursor.svg') no-repeat;
+    background-size: contain;
+    pointer-events: none;
+    z-index: 99999;
+    transform: translate(-6px, -4px);
+    transition: transform 0.1s ease-out, filter 0.1s ease-out;
+}
+
+.custom-cursor.pointer {
+    transform: translate(-6px, -4px) scale(1.15);
+    filter: drop-shadow(0 0 8px rgba(255, 64, 88, 0.8));
 }
 
 .stage {
@@ -129,7 +149,7 @@ html, body {
     z-index: 1;
 }
 
-.tab-glow-layer[data-for="statistics"] {
+.tab-glow-layer[data-for="stats"] {
     left: 245px;
 }
 
@@ -146,7 +166,6 @@ html, body {
     font-weight: 800;
     font-size: 20px;
     line-height: 30px;
-    cursor: pointer;
     z-index: 2;
     transition: background 0.3s;
 }
@@ -275,13 +294,13 @@ html, body {
     left: 77px;
     top: 355px;
     width: 381px;
-    height: 319px;
+    height: 390px;
 }
 
 .stat-card {
     position: absolute;
     width: 381px;
-    height: 152px;
+    height: 120px;
     left: 0;
     background: #11070B;
     border: 1px solid rgba(255, 64, 88, 0.1);
@@ -292,17 +311,21 @@ html, body {
     top: 0;
 }
 
+.stat-card.stat-uptime {
+    top: 135px;
+}
+
 .stat-card.stat-discord {
-    top: 167px;
+    top: 270px;
 }
 
 .stat-label {
     position: absolute;
-    left: 49px;
-    top: 26px;
+    left: 40px;
+    top: 20px;
     font-family: 'Poppins', sans-serif;
     font-weight: 800;
-    font-size: 13.0888px;
+    font-size: 13px;
     line-height: 20px;
     color: #FF4058;
     letter-spacing: 0.5px;
@@ -310,13 +333,18 @@ html, body {
 
 .stat-value {
     position: absolute;
-    left: 25px;
-    top: 35.36px;
+    left: 38px;
+    top: 45px;
     font-family: 'Poppins', sans-serif;
     font-weight: 800;
-    font-size: 69.609px;
-    line-height: 104px;
+    font-size: 50px;
+    line-height: 1.2;
     color: #FFFFFF;
+}
+
+#statPlayers {
+    font-size: 45px;
+    top: 50px;
 }
 
 .fun-tip {
@@ -348,6 +376,90 @@ html, body {
     line-height: 24px;
     color: #FFFFFF;
     transition: opacity 0.3s;
+}
+
+.audio-player {
+    position: absolute;
+    left: 1432px;
+    top: 512px;
+    width: 390px;
+    height: 85px;
+    background: #11070B;
+    border: 1px solid rgba(255, 64, 88, 0.1);
+    border-radius: 13.1942px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0 20px;
+    gap: 8px;
+}
+
+.audio-controls-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 15px;
+}
+
+.audio-title {
+    font-family: 'Poppins', sans-serif;
+    font-weight: 500;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.6);
+    text-align: center;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.audio-btn {
+    background: none;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+}
+
+.volume-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.audio-progress-range, .audio-volume {
+    -webkit-appearance: none;
+    background: transparent;
+    outline: none;
+}
+
+.audio-progress-range {
+    flex-grow: 1;
+}
+
+.audio-volume {
+    width: 70px;
+}
+
+.audio-progress-range::-webkit-slider-runnable-track,
+.audio-volume::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 64, 88, 0.15);
+    border-radius: 4px;
+}
+
+.audio-progress-range::-webkit-slider-thumb,
+.audio-volume::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    background: #FF4058;
+    border-radius: 50%;
+    margin-top: -3px;
 }
 
 .loading-text {
