@@ -41,7 +41,8 @@ local function createPreviewCameraWithInterpolation(fromCam)
 
     currentZoom = Config.Studio.camDistance
     targetZoom = currentZoom
-    camHeading = Config.Studio.pedHeading + 180 + Config.Studio.camBackAngleOffset
+    -- TUTAJ JEST ZMIANA: Usuniete dodawanie 180 stopni do kata poczatkowego, wiec kamera bedzie od przodu.
+    camHeading = Config.Studio.pedHeading + Config.Studio.camBackAngleOffset
 
     local targetCamX, targetCamY, targetCamZ = computeCamPosition(camHeading, currentZoom)
     local lookX, lookY, lookZ = computeLookAt()
