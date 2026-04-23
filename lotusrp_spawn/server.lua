@@ -89,3 +89,42 @@ exports('IsPlayerInOnboarding', function(src)
     if not src then return false end
     return playerInOnboarding[src] == true
 end)
+
+-- ============================================================
+-- Anti-teleport watchdog (per 2026-04-23 spec §13)
+-- Every 5s, for each player in onboarding, verify their ped is near
+-- the apartment origin. If >50m away they've either been injected by
+-- a client-side teleport cheat or have glitched. Reset them.
+-- ============================================================
+
+local WATCHDOG_INTERVAL_MS = 5000
+local MAX_DRIFT_M          = 50.0
+
+local function apartmentOrigin()
+    return Config.Scene and Config.Scene.apartmentOrigin
+        or vector3(0.0, 0.0, 0.0)
+end
+
+CreateThread(function()
+    while true do
+        Wait(WATCHDOG_INTERVAL_MS)
+
+        for src, _ in pairs(playerInOnboarding) do
+            local ped = GetPlayerPed(src)
+            if ped and ped ~= 0 then
+                local coords = GetEntityCoords(ped)
+                local origin = apartmentOrigin()
+                local dist = #(coords - origin)
+
+                if dist > MAX_DRIFT_M then
+                    debug(('[watchdog] player %d drifted %.1fm from origin — resetting position'):format(src, dist))
+                    SetEntityCoords(
+                        ped,
+                        origin.x, origin.y, origin.z,
+                        false, false, false, false
+                    )
+                end
+            end
+        end
+    end
+end)
