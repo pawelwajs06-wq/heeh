@@ -128,3 +128,13 @@ CreateThread(function()
         end
     end
 end)
+
+RegisterCommand('lotusrp_spawn_debug_complete', function(source, args)
+    local target = tonumber(args[1]) or source
+    if target == 0 then
+        print('[lotusrp_spawn:server] debug_complete needs a player id arg or in-game source')
+        return
+    end
+    local ok = exports.lotusrp_spawn:MarkPlayerOnboardingComplete(target)
+    print(('[lotusrp_spawn:server] debug_complete for %d -> %s'):format(target, tostring(ok)))
+end, true)
