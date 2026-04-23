@@ -338,9 +338,37 @@ local function clearWorldStateV2()
     debug('v2: world state cleared')
 end
 
+-- Wymusza strumieniowanie geometrii/prop'ów wokół coords PRZED teleportem.
+-- Bez tego SetEntityCoords wkłada gracza w pusty szkielet interioru, bo
+-- silnik nie zdążył wczytać mebli/ścian. NewLoadSceneStart to ten sam
+-- mechanizm którego używają cutscene teleportów w GTA V.
+local function streamSceneArea(coords, radius, timeoutMs)
+    radius = radius or 50.0
+    timeoutMs = timeoutMs or 5000
+
+    NewLoadSceneStart(coords.x, coords.y, coords.z, 0.0, 0.0, 0.0, radius, 0)
+
+    local deadline = GetGameTimer() + timeoutMs
+    while not IsNewLoadSceneLoaded() and GetGameTimer() < deadline do
+        Wait(50)
+    end
+
+    NewLoadSceneStop()
+
+    if IsNewLoadSceneLoaded() then
+        debug(('v2: streamed area within %.0fm of %.1f,%.1f,%.1f'):format(radius, coords.x, coords.y, coords.z))
+    else
+        debug(('v2: WARN streamSceneArea timed out after %dms'):format(timeoutMs))
+    end
+end
+
 local function positionPlayerAtWindow()
     local ped = PlayerPedId()
     local pos = Config.LoftPed.coords
+
+    -- Pre-stream area so interior meble/ściany wczytają się zanim
+    -- teleportujemy — bez tego gracz ląduje w pustym szkielecie.
+    streamSceneArea(pos, 75.0, 5000)
 
     RequestCollisionAtCoord(pos.x, pos.y, pos.z)
     local attempts = 0
@@ -503,8 +531,23 @@ RegisterCommand('lotusrp_spawn_v2_tp_to_origin', function()
         if not loadSceneIpl() then return end
     end
     local p = Config.Scene.apartmentOrigin
+    streamSceneArea(p, 75.0, 5000)
     SetEntityCoords(PlayerPedId(), p.x, p.y, p.z, false, false, false, false)
     debug('v2: tp to apartmentOrigin')
+end, false)
+
+-- Wypisuje aktualny interior ID gracza — pomocne gdy user wszedł do
+-- apartamentu manualnie i nie wie jaki to jest (możemy dopasować IPL).
+RegisterCommand('lotusrp_spawn_v2_identify_interior', function()
+    local ped = PlayerPedId()
+    local c = GetEntityCoords(ped)
+    local interiorFromEntity = GetInteriorFromEntity(ped)
+    local interiorAtCoords = GetInteriorAtCoords(c.x, c.y, c.z)
+    local out = ('[lotusrp_spawn v2/identify_interior] coords = vector3(%.4f, %.4f, %.4f), heading %.2f, interiorFromEntity=%d, interiorAtCoords=%d'):format(
+        c.x, c.y, c.z, GetEntityHeading(ped), interiorFromEntity, interiorAtCoords
+    )
+    print(out)
+    debug(out)
 end, false)
 
 -- ============================================================
@@ -585,6 +628,10 @@ startV2SpawnSequence = function()
         debug('v2: IPL load failed, aborting — falling back to v1')
         return
     end
+
+    -- Pre-stream apartmentOrigin zanim ruszy kamera, żeby faza intro_wide
+    -- już widziała załadowany interior (kamera leci w stronę apartamentu).
+    streamSceneArea(Config.Scene.apartmentOrigin, 100.0, 5000)
 
     applyWorldStateV2()
     Wait(300)
