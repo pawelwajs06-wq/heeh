@@ -392,6 +392,67 @@ RegisterCommand('lotusrp_spawn_status', function()
     end
 end, false)
 
+-- ============================================================
+-- v2 scene loading (per 2026-04-23 spec)
+-- ============================================================
+
+local iplLoaded = false
+local sceneActive = false
+
+local function loadSceneIpl()
+    if iplLoaded then return true end
+
+    debug('v2: loading MP DLC maps...')
+    LoadMpDlcMaps()
+
+    debug('v2: requesting IPL ' .. Config.Scene.ipl)
+    RequestIpl(Config.Scene.ipl)
+
+    local timeout = GetGameTimer() + 5000
+    while not IsIplActive(Config.Scene.ipl) and GetGameTimer() < timeout do
+        Wait(100)
+    end
+
+    if not IsIplActive(Config.Scene.ipl) then
+        debug('v2: FAIL — IPL did not activate within 5s')
+        return false
+    end
+
+    iplLoaded = true
+    debug('v2: IPL active')
+    return true
+end
+
+local function unloadSceneIpl()
+    if not iplLoaded then return end
+    RemoveIpl(Config.Scene.ipl)
+    iplLoaded = false
+    debug('v2: IPL removed')
+end
+
+local function applyWorldStateV2()
+    NetworkOverrideClockTime(
+        Config.WorldState.timeH,
+        Config.WorldState.timeM,
+        0
+    )
+    ClearOverrideWeather()
+    ClearWeatherTypePersist()
+    SetWeatherTypeNowPersist(Config.WorldState.weather)
+    SetWeatherTypeNow(Config.WorldState.weather)
+    debug('v2: world state applied (time ' .. Config.WorldState.timeH .. ':00, weather ' .. Config.WorldState.weather .. ')')
+end
+
+RegisterCommand('lotusrp_spawn_v2_scene_test', function()
+    debug('v2 scene test: loading IPL + world state')
+    if loadSceneIpl() then
+        applyWorldStateV2()
+        local pos = Config.Scene.apartmentOrigin
+        SetEntityCoords(PlayerPedId(), pos.x, pos.y, pos.z, false, false, false, false)
+        debug('v2 scene test: teleported to apartment origin')
+    end
+end, false)
+
 AddEventHandler('onResourceStop', function(resourceName)
     if resourceName == GetCurrentResourceName() then
         if cinematicActive then endSpawnSequence() end
