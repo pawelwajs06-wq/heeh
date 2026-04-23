@@ -6,6 +6,17 @@ local handedOff = false
 
 local previewPed = nil
 
+-- v2 camera / scene state (declared early so all closures can close over them)
+local v2Cam = nil
+local v2CamActive = false
+local v2CurrentPhase = nil
+local sceneActive = false
+local iplLoaded = false
+
+-- v2 sequence forward declarations (defined after scene/camera helpers below)
+local startV2SpawnSequence
+local endV2SpawnSequence
+
 local function debug(msg)
     if Config.Debug then
         print('[lotusrp_spawn] ' .. tostring(msg))
@@ -284,8 +295,8 @@ local function endSpawnSequence()
 end
 
 AddEventHandler('lotusrp:splash:finished', function()
-    debug('Splash finished, starting spawn sequence')
-    startSpawnSequence()
+    debug('Splash finished, starting V2 spawn sequence')
+    startV2SpawnSequence()
 end)
 
 RegisterNetEvent('lotusrp:spawn:end', function()
@@ -303,14 +314,14 @@ exports('WaitForIntro', function()
     return true
 end)
 exports('EndSpawnSequence', function() endSpawnSequence() end)
-exports('GetCinematicCamera', function() return cinematicCam end)
+exports('GetCinematicCamera', function() return v2Cam end)
 exports('GetFocusPoint', function() return Config.Location.focusPoint end)
 exports('GetPreviewPed', function() return previewPed end)
 
 exports('HandOffCamera', function()
     debug('Camera handed off to another resource')
     handedOff = true
-    return cinematicCam
+    return v2Cam
 end)
 
 exports('HideCinematicBars', function() hideCinematicBars() end)
@@ -369,15 +380,15 @@ exports('UpdatePreviewPedAppearance', function(skinData, gender)
 end)
 
 RegisterCommand('lotusrp_spawn_test', function()
-    if cinematicActive then
-        endSpawnSequence()
+    if sceneActive then
+        endV2SpawnSequence()
     else
-        startSpawnSequence()
+        startV2SpawnSequence()
     end
 end, false)
 
 RegisterCommand('lotusrp_spawn_end', function()
-    endSpawnSequence()
+    endV2SpawnSequence()
 end, false)
 
 RegisterCommand('lotusrp_spawn_status', function()
@@ -395,9 +406,6 @@ end, false)
 -- ============================================================
 -- v2 scene loading (per 2026-04-23 spec)
 -- ============================================================
-
-local iplLoaded = false
-local sceneActive = false
 
 local function loadSceneIpl()
     if iplLoaded then return true end
@@ -554,9 +562,151 @@ RegisterCommand('lotusrp_spawn_v2_scene_cleanup', function()
     debug('v2 scene test: cleaned up')
 end, false)
 
+-- ============================================================
+-- v2 waypoint camera system (per 2026-04-23 spec §4)
+-- ============================================================
+
+local function createCamFromWaypoint(wp)
+    return CreateCamWithParams(
+        'DEFAULT_SCRIPTED_CAMERA',
+        wp.coords.x, wp.coords.y, wp.coords.z,
+        wp.rot.x, wp.rot.y, wp.rot.z,
+        wp.fov,
+        false, 0
+    )
+end
+
+local function runWaypointSequence(onPhaseEnter)
+    local waypoints = Config.CameraWaypoints
+    if #waypoints == 0 then
+        debug('v2: no waypoints configured')
+        return
+    end
+
+    v2Cam = createCamFromWaypoint(waypoints[1])
+    SetCamActive(v2Cam, true)
+    RenderScriptCams(true, false, 0, true, true)
+    v2CurrentPhase = waypoints[1].phase
+    if onPhaseEnter then onPhaseEnter(v2CurrentPhase) end
+
+    for i = 2, #waypoints do
+        if not v2CamActive then break end
+        local wp = waypoints[i]
+        local nextCam = createCamFromWaypoint(wp)
+
+        SetCamActiveWithInterp(nextCam, v2Cam, wp.duration, wp.easing_in, wp.easing_out)
+
+        local sleepTime = wp.duration
+        local waited = 0
+        while waited < sleepTime and v2CamActive do
+            Wait(50)
+            waited = waited + 50
+        end
+
+        DestroyCam(v2Cam, false)
+        v2Cam = nextCam
+        v2CurrentPhase = wp.phase
+        if onPhaseEnter then onPhaseEnter(v2CurrentPhase) end
+    end
+
+    debug('v2: waypoint sequence complete, final phase = ' .. tostring(v2CurrentPhase))
+end
+
+local function startV2Camera(onPhaseEnter)
+    if v2CamActive then return end
+    v2CamActive = true
+    CreateThread(function()
+        runWaypointSequence(onPhaseEnter)
+    end)
+end
+
+local function stopV2Camera()
+    v2CamActive = false
+    Wait(50)
+    if v2Cam and DoesCamExist(v2Cam) then
+        RenderScriptCams(false, false, 0, true, true)
+        DestroyCam(v2Cam, false)
+        v2Cam = nil
+    end
+    v2CurrentPhase = nil
+    debug('v2: camera stopped')
+end
+
+startV2SpawnSequence = function()
+    debug('v2: starting full spawn sequence')
+    sceneActive = true
+
+    if not loadSceneIpl() then
+        debug('v2: IPL load failed, aborting — falling back to v1')
+        return
+    end
+
+    applyWorldStateV2()
+    Wait(300)
+    positionPlayerAtWindow()
+    Wait(300)
+    spawnTvWithLogo()
+    Wait(200)
+
+    showCinematicBars()
+
+    startV2Camera(function(phase)
+        debug('v2 phase: ' .. phase)
+        if phase == Config.CinematicV2.removeAtPhase then
+            hideCinematicBars()
+        end
+    end)
+
+    CreateThread(function()
+        while v2CamActive do
+            DisableAllControlActions(0)
+            DisableAllControlActions(1)
+            DisableAllControlActions(2)
+            Wait(0)
+        end
+    end)
+
+    CreateThread(function()
+        local total = 0
+        for _, wp in ipairs(Config.CameraWaypoints) do
+            total = total + wp.duration
+        end
+        Wait(total + 200)
+        TriggerEvent('lotusrp:spawn:introFinished')
+        TriggerEvent('lotusrp:spawn:ready')
+        spawnReady = true
+        introFinished = true
+        debug('v2: intro finished + ready event fired')
+    end)
+end
+
+endV2SpawnSequence = function()
+    debug('v2: ending sequence')
+    sceneActive = false
+
+    hideCinematicBars()
+    stopV2Camera()
+    destroyTv()
+
+    local ped = PlayerPedId()
+    FreezeEntityPosition(ped, false)
+    SetEntityInvincible(ped, false)
+    SetEntityCollision(ped, true, true)
+    setPlayerInvisible(ped, false)
+    NetworkSetEntityInvisibleToNetwork(ped, false)
+    ClearPedTasks(ped)
+
+    spawnReady = false
+    introFinished = false
+    handedOff = false
+    TriggerEvent('lotusrp:spawn:ended')
+end
+
 AddEventHandler('onResourceStop', function(resourceName)
     if resourceName == GetCurrentResourceName() then
-        if cinematicActive then endSpawnSequence() end
+        if sceneActive then endV2SpawnSequence() end
         destroyPreviewPed()
+        destroyTv()
+        unloadSceneIpl()
     end
 end)
