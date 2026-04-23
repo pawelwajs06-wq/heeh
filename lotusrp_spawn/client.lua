@@ -263,6 +263,41 @@ local function loadSceneIpl()
         return false
     end
 
+    -- IPL adds the building shell, but MP apartment interiors need their
+    -- "decor" layer explicitly enabled through interior prop sets. Without
+    -- this the player sees raw construction skeleton (no walls/furniture).
+    local pos = Config.Scene.apartmentOrigin
+    local interior = GetInteriorAtCoords(pos.x, pos.y, pos.z)
+
+    if interior ~= 0 then
+        debug('v2: interior id ' .. interior .. ' — enabling prop sets')
+
+        -- Try every known prop set name for MP apartments. Irrelevant ones
+        -- are silently ignored by the engine. This belt-and-suspenders
+        -- approach is cheaper than guessing the exact name per IPL.
+        local propSets = Config.Scene.interiorPropSets or {
+            'Int01_mp_h_08',
+            'Int01_mp_h_08_Style01',
+            'Int01_mp_h_08_Style02',
+            'v_h08_Style01',
+            'entity_set_main',
+            'entity_set_trims_01',
+            'entity_set_style_01',
+        }
+
+        for _, setName in ipairs(propSets) do
+            EnableInteriorProp(interior, setName)
+            if ActivateInteriorEntitySet then
+                ActivateInteriorEntitySet(interior, setName)
+            end
+        end
+
+        RefreshInterior(interior)
+        debug('v2: interior props enabled, ' .. #propSets .. ' sets attempted')
+    else
+        debug('v2: WARN — GetInteriorAtCoords returned 0, apartmentOrigin may be outside any interior')
+    end
+
     iplLoaded = true
     debug('v2: IPL active')
     return true
@@ -276,16 +311,34 @@ local function unloadSceneIpl()
 end
 
 local function applyWorldStateV2()
-    NetworkOverrideClockTime(
-        Config.WorldState.timeH,
-        Config.WorldState.timeM,
-        0
-    )
+    local h, m = Config.WorldState.timeH, Config.WorldState.timeM
+
+    -- Two-layer clock override: NetworkOverrideClockTime is for MP sync,
+    -- SetClockTime+PauseClock is a local hard override. Without the pause,
+    -- server clock advance can drift our fixed night-time back toward day
+    -- within seconds of the override call.
+    NetworkOverrideClockTime(h, m, 0)
+    SetClockTime(h, m, 0)
+    PauseClock(true)
+
+    -- Weather: clear all existing overrides, then set a single type.
+    -- SetOverrideWeather + SetWeatherTypeNow is the combo that actually
+    -- sticks on FiveM — SetWeatherTypeNowPersist alone tends to get
+    -- overwritten by GTA's weather cycle.
     ClearOverrideWeather()
     ClearWeatherTypePersist()
-    SetWeatherTypeNowPersist(Config.WorldState.weather)
+    SetOverrideWeather(Config.WorldState.weather)
     SetWeatherTypeNow(Config.WorldState.weather)
-    debug('v2: world state applied (time ' .. Config.WorldState.timeH .. ':00, weather ' .. Config.WorldState.weather .. ')')
+    SetWeatherTypeNowPersist(Config.WorldState.weather)
+
+    debug('v2: world state applied (time ' .. h .. ':' .. m .. ', weather ' .. Config.WorldState.weather .. ')')
+end
+
+local function clearWorldStateV2()
+    PauseClock(false)
+    ClearOverrideWeather()
+    ClearWeatherTypePersist()
+    debug('v2: world state cleared')
 end
 
 local function positionPlayerAtWindow()
@@ -388,6 +441,7 @@ end, false)
 
 RegisterCommand('lotusrp_spawn_v2_scene_cleanup', function()
     destroyTv()
+    clearWorldStateV2()
     unloadSceneIpl()
     local ped = PlayerPedId()
     FreezeEntityPosition(ped, false)
@@ -397,6 +451,48 @@ RegisterCommand('lotusrp_spawn_v2_scene_cleanup', function()
     NetworkSetEntityInvisibleToNetwork(ped, false)
     ClearPedTasks(ped)
     debug('v2 scene test: cleaned up')
+end, false)
+
+-- ============================================================
+-- Debug commands for coord harvesting (Fix A3)
+-- Stand/position as desired in-game, run the command, copy printed
+-- values and paste them into the corresponding Config field.
+-- ============================================================
+
+RegisterCommand('lotusrp_spawn_v2_save_pos', function()
+    local ped = PlayerPedId()
+    local c = GetEntityCoords(ped)
+    local h = GetEntityHeading(ped)
+    print(('[lotusrp_spawn v2/save_pos] vector3(%.4f, %.4f, %.4f), heading %.2f'):format(c.x, c.y, c.z, h))
+    debug(('save_pos: coords = vector3(%.4f, %.4f, %.4f) heading = %.2f'):format(c.x, c.y, c.z, h))
+end, false)
+
+RegisterCommand('lotusrp_spawn_v2_save_cam', function()
+    if not v2Cam or not DoesCamExist(v2Cam) then
+        debug('save_cam: no active v2 camera')
+        return
+    end
+    local c = GetCamCoord(v2Cam)
+    local r = GetCamRot(v2Cam, 2)
+    local fov = GetCamFov(v2Cam)
+    print(('[lotusrp_spawn v2/save_cam] coords = vector3(%.4f, %.4f, %.4f), rot = vector3(%.4f, %.4f, %.4f), fov = %.2f'):format(
+        c.x, c.y, c.z, r.x, r.y, r.z, fov
+    ))
+    debug(('save_cam: coords = vector3(%.4f, %.4f, %.4f) rot = vector3(%.4f, %.4f, %.4f) fov = %.2f'):format(
+        c.x, c.y, c.z, r.x, r.y, r.z, fov
+    ))
+end, false)
+
+-- Teleport directly to current Config.Scene.apartmentOrigin without
+-- running the full sequence — useful to verify the apartmentOrigin is
+-- inside the loaded interior before tuning waypoints.
+RegisterCommand('lotusrp_spawn_v2_tp_to_origin', function()
+    if not iplLoaded then
+        if not loadSceneIpl() then return end
+    end
+    local p = Config.Scene.apartmentOrigin
+    SetEntityCoords(PlayerPedId(), p.x, p.y, p.z, false, false, false, false)
+    debug('v2: tp to apartmentOrigin')
 end, false)
 
 -- ============================================================
@@ -524,6 +620,7 @@ endV2SpawnSequence = function()
     hideCinematicBars()
     stopV2Camera()
     destroyTv()
+    clearWorldStateV2()
 
     local ped = PlayerPedId()
     FreezeEntityPosition(ped, false)

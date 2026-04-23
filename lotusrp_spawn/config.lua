@@ -39,6 +39,20 @@ Config.Scene = {
     -- Dokładne coords apartamentu Eclipse Apt 3 (potwierdzić po IPL load):
     apartmentOrigin = vector3(-774.0131, 342.0518, 196.6864),
     apartmentHeading = 0.0,
+
+    -- Nazwy prop setów do włączenia po IPL load. MP apartamenty ładują
+    -- tylko szkielet bez dekoracji — EnableInteriorProp włącza warstwy
+    -- ścian/mebli/stylu. Próbujemy wszystkich znanych nazw; engine
+    -- milcząco ignoruje te które nie istnieją w tym interiorze.
+    interiorPropSets = {
+        'Int01_mp_h_08',
+        'Int01_mp_h_08_Style01',
+        'Int01_mp_h_08_Style02',
+        'v_h08_Style01',
+        'entity_set_main',
+        'entity_set_trims_01',
+        'entity_set_style_01',
+    },
 }
 
 Config.WorldState = {
