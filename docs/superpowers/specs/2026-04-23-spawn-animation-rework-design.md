@@ -226,7 +226,91 @@ lotusrp_spawn/
 - Animacja nie może dropnąć FPS poniżej 30 (target: 60) — głównie test IPL load time i DUI rendering
 - Load time od splash finished do kamera ready < 2s
 
-## 12. Open Questions / Decisions Deferred to Implementation
+## 12. Performance & Optimization
+
+**Sieć (kluczowe przy 200 graczach):**
+- Routing buckets *izolują broadcast* — preview ped, TV prop, kamera gracza A nie są replikowane do 199 pozostałych graczy. Zero cross-player network cost sceny onboardingowej.
+- IPL load jest **client-local** (każdy klient ładuje sam przez `RequestIpl`) — serwer nie rozgłasza.
+- `SetRoutingBucketPopulationEnabled(bucket, false)` wyłącza NPC population w każdym onboarding bucket → oszczędzamy ~50 peds × 200 graczy = ~10 000 entities *nie* spawnowanych w scenach
+
+**Per-frame budget (target: 60 FPS, czyli 16.67 ms na klatkę):**
+- Camera waypoint loop: `SetCamCoord` + `PointCamAtCoord` co klatkę → ~0.1 ms
+- DUI browser z logo (statyczny CSS glow): ~0.05 ms
+- Preview ped (scenariusz, nie AI): 0 per-frame cost
+- IPL load (jednorazowo przy connect): 500–1500 ms, async przez `RequestIpl` + poll `IsIplActive`
+- **Szacowany per-frame narzut sceny: < 1 ms** — bezpieczny margines
+
+**Thread intervals:**
+- Kamera (animacja interpolacji): `Wait(0)` — wymagane dla smooth, thread kończy po fazie Settle
+- Input disable loop: `Wait(0)` tylko podczas animacji, po `endSpawnSequence()` thread kończy
+- Server-side position watchdog (§13): `Wait(5000)` — tanio
+- **Żaden thread nie działa w tle po zakończeniu sceny** — graczy którzy już są w gameplayu (bucket 0) nie obciąża
+
+**Cleanup (explicitly required):**
+- `DeleteEntity` na preview ped i TV prop przy `endSpawnSequence`
+- `DestroyDui` + `RemoveRuntimeTexture` dla DUI (browsers przeciekają pamięć jeśli się je zostawi)
+- `DestroyCam` na cinematic camera (handoff do charselect zarządza osobno)
+- Server decrement counter dla IPL loaderów — unload IPL dopiero gdy zero graczy w scenie
+- `onResourceStop` + `playerDropped` — full per-player cleanup
+
+**Assets:**
+- `logo.png` używany przez DUI — preload przy starcie zasobu, nie per-spawn
+- Brak dodatkowych ytd / ydr / ymap do streamu → zero load-time penalty na join
+
+---
+
+## 13. Security & Anti-Cheat
+
+**Zasada: server authority, client zero trust.**
+
+**Routing bucket — tylko server:**
+- Klient **nie ma API** do samodzielnej zmiany własnego routing bucket w FiveM — to natywnie tylko server-side
+- Wszystkie `SetPlayerRoutingBucket` calls są w `lotusrp_spawn/server.lua`, nigdy w client.lua
+
+**Event `lotusrp:spawn:complete` (zdjęcie izolacji) — tylko server-to-server:**
+- To krytyczny event: zdejmuje gracza z izolowanego bucket do wspólnego świata. Cheater który zdoła go wyemitować za wcześnie mógłby się teleportować przed zalogowaniem.
+- **Implementacja: używamy `exports`, nie `net events`.** Exports są niemoźliwe do wywołania przez klienta. Tylko inny server script (np. `lotusrp_charselect/server.lua`) może zawołać `exports.lotusrp_spawn:MarkPlayerOnboardingComplete(src)`.
+- Jeśli z jakiegoś powodu musimy zostawić net event: handler po stronie servera **ignoruje `source` i nigdy nie ufa żądaniom z klienta**, tylko wewnętrznym wywołaniom.
+
+**Anti-teleport watchdog (server-side, opcjonalny ale zalecany):**
+- Thread na serwerze co 5 sekund dla każdego gracza w onboardingu:
+  - `GetEntityCoords(GetPlayerPed(src))`
+  - jeśli dystans od `Config.Scene.apartmentOrigin` > 50 m → `SetEntityCoords` z powrotem + log
+- Wykryje cheaterów, którzy client-side injectują teleport podczas animacji (co w przeciwnym razie otwiera exploit: gracz z bucketem 0 już w świecie, ale logika serwerowa uważa go za "w onboardingu")
+
+**Freeze / invincible bez luzów:**
+- `FreezeEntityPosition(ped, true)`, `SetEntityInvincible(ped, true)`, `SetEntityCollision(ped, false)` — client-side calls
+- Cheater może te flagi cofnąć przez injection, ale: będąc w routing bucket, nie może nikogo zranić (inni są w innych bucketach) i nie może wejść w normalny świat (bo bucket != 0)
+- Dla pełnej ochrony: server-side watchdog §13 wykrywa anomalie pozycji
+
+**Event spoofing — walidacja source + state:**
+- Każdy net event w `lotusrp:*` mający wpływ na state walidowany pod kątem:
+  - czy `source` jest faktycznie w stage który ten event przewiduje (state machine per gracz trzymany server-side)
+  - rate limit: 1 request / 500 ms per gracz dla critical events (reject + log)
+- Wzór już działa w `lotusrp_charselect/server.lua` — weryfikacja ownership po `license + citizenid` przed `qbx_core:Login`. Rozszerzyć na nowe eventy.
+
+**NUI callbacks:**
+- `lotusrp_spawn` samoistnie NIE ma NUI callbacks modyfikujących stan (tylko cinematic bars show/hide, czysto wizualne)
+- Inne resource'y (charselect, skin creator) mają swoje callbacki — spec każdego z tych sub-projektów oddzielnie adresuje walidację
+
+**Logowanie i telemetry:**
+- Każdy odrzucony event/anomalia: `debug()` + identyfikator gracza
+- Opcjonalnie: webhook do admin Discorda przez istniejący alerting resource (jeśli jest) — spoza scope tego sub-projektu, do rozważenia przy implementacji
+
+**Co NIE jest bronione (świadomie):**
+- Gracz może zminimalizować grę / ESC podczas animacji → kosmetyczne, brak wpływu na server state
+- Gracz może nie zobaczyć TV z logo przez GPU issue → kosmetyczne
+- Client-side cheat wyłączający czarne cinematic bars → kosmetyczne
+
+**Deployment hardening:**
+- **OneSync infinity enabled** — wymagane dla wydajnego routing bucket + 200 graczy
+- `sv_enforceGameBuild` ≥ 2699 (nowsze APIs routing bucket, stabilne)
+- Load test: symulować 50+ jednoczesnych connectów (bot clients lub load testing tool), zweryfikować że routing bucket assignment działa bez race conditions
+- **Convar `sv_scriptHookAllowed false`** (powinien być i tak domyślnie) — uniemożliwia menu trainers typu Lambda
+
+---
+
+## 14. Open Questions / Decisions Deferred to Implementation
 
 - **Dokładny IPL** apartamentu — test 2–3 kandydatów i wybór tego z najlepszym widokiem/przestrzenią
 - **Dokładna animacja/scenariusz** dla postaci (SMOKING vs TOURIST_MAP vs inne) — test w grze, wybór który wygląda najlepiej w kadrze
@@ -237,7 +321,7 @@ Te decyzje są wizualne/estetyczne i najlepiej rozstrzygnąć w edytorze / w grz
 
 ---
 
-## 13. Success Criteria
+## 15. Success Criteria
 
 Sub-projekt jest **done** gdy:
 - [ ] Nowy gracz joinujący serwer widzi: splash → czarny → animacja kamery (7s) w apartamencie Eclipse Towers → kończy się w kadrze z postacią w prawej 2/3 + widokiem LS w lewej 1/3 + TV z logo w tle
