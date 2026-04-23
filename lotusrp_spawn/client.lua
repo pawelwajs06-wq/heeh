@@ -443,13 +443,40 @@ local function applyWorldStateV2()
     debug('v2: world state applied (time ' .. Config.WorldState.timeH .. ':00, weather ' .. Config.WorldState.weather .. ')')
 end
 
+local function positionPlayerAtWindow()
+    local ped = PlayerPedId()
+    local pos = Config.LoftPed.coords
+
+    RequestCollisionAtCoord(pos.x, pos.y, pos.z)
+    local attempts = 0
+    while not HasCollisionLoadedAroundEntity(ped) and attempts < 50 do
+        Wait(100)
+        attempts = attempts + 1
+    end
+
+    SetEntityCoords(ped, pos.x, pos.y, pos.z, false, false, false, false)
+    SetEntityHeading(ped, Config.LoftPed.heading)
+
+    if Config.Player.frozen     then FreezeEntityPosition(ped, true) end
+    if Config.Player.invincible then SetEntityInvincible(ped, true) end
+    if Config.Player.noCollision then SetEntityCollision(ped, false, false) end
+    if Config.Player.invisible  then setPlayerInvisible(ped, true) end
+    NetworkSetEntityInvisibleToNetwork(ped, true)
+
+    ClearPedTasks(ped)
+    Wait(200)
+    TaskStartScenarioInPlace(ped, Config.LoftPed.scenario, 0, true)
+
+    debug('v2: player positioned at window with scenario ' .. Config.LoftPed.scenario)
+end
+
 RegisterCommand('lotusrp_spawn_v2_scene_test', function()
-    debug('v2 scene test: loading IPL + world state')
+    debug('v2 scene test: loading IPL + world state + player pose')
     if loadSceneIpl() then
         applyWorldStateV2()
-        local pos = Config.Scene.apartmentOrigin
-        SetEntityCoords(PlayerPedId(), pos.x, pos.y, pos.z, false, false, false, false)
-        debug('v2 scene test: teleported to apartment origin')
+        Wait(500)
+        positionPlayerAtWindow()
+        debug('v2 scene test: complete')
     end
 end, false)
 
