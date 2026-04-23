@@ -247,6 +247,14 @@ end, false)
 local function loadSceneIpl()
     if iplLoaded then return true end
 
+    -- ipl = nil/false/'' -> scena używa interioru który jest już w świecie
+    -- (np. rezydencja Michaela) i nie wymaga dodatkowego ładowania.
+    if not Config.Scene.ipl or Config.Scene.ipl == '' then
+        iplLoaded = true
+        debug('v2: no IPL configured, using always-loaded world interior')
+        return true
+    end
+
     debug('v2: loading MP DLC maps...')
     LoadMpDlcMaps()
 
@@ -263,39 +271,26 @@ local function loadSceneIpl()
         return false
     end
 
-    -- IPL adds the building shell, but MP apartment interiors need their
-    -- "decor" layer explicitly enabled through interior prop sets. Without
-    -- this the player sees raw construction skeleton (no walls/furniture).
-    local pos = Config.Scene.apartmentOrigin
-    local interior = GetInteriorAtCoords(pos.x, pos.y, pos.z)
+    -- MP apartamenty ładują tylko szkielet — prop sety włączają ściany/
+    -- meble/fakturę. Dla zawsze-załadowanych interiorów (rezydencja
+    -- Michaela) interiorPropSets jest nil i ten blok się pomija.
+    if Config.Scene.interiorPropSets then
+        local pos = Config.Scene.apartmentOrigin
+        local interior = GetInteriorAtCoords(pos.x, pos.y, pos.z)
 
-    if interior ~= 0 then
-        debug('v2: interior id ' .. interior .. ' — enabling prop sets')
-
-        -- Try every known prop set name for MP apartments. Irrelevant ones
-        -- are silently ignored by the engine. This belt-and-suspenders
-        -- approach is cheaper than guessing the exact name per IPL.
-        local propSets = Config.Scene.interiorPropSets or {
-            'Int01_mp_h_08',
-            'Int01_mp_h_08_Style01',
-            'Int01_mp_h_08_Style02',
-            'v_h08_Style01',
-            'entity_set_main',
-            'entity_set_trims_01',
-            'entity_set_style_01',
-        }
-
-        for _, setName in ipairs(propSets) do
-            EnableInteriorProp(interior, setName)
-            if ActivateInteriorEntitySet then
-                ActivateInteriorEntitySet(interior, setName)
+        if interior ~= 0 then
+            debug('v2: interior id ' .. interior .. ' — enabling prop sets')
+            for _, setName in ipairs(Config.Scene.interiorPropSets) do
+                EnableInteriorProp(interior, setName)
+                if ActivateInteriorEntitySet then
+                    ActivateInteriorEntitySet(interior, setName)
+                end
             end
+            RefreshInterior(interior)
+            debug('v2: interior props enabled, ' .. #Config.Scene.interiorPropSets .. ' sets attempted')
+        else
+            debug('v2: WARN — GetInteriorAtCoords returned 0, apartmentOrigin may be outside any interior')
         end
-
-        RefreshInterior(interior)
-        debug('v2: interior props enabled, ' .. #propSets .. ' sets attempted')
-    else
-        debug('v2: WARN — GetInteriorAtCoords returned 0, apartmentOrigin may be outside any interior')
     end
 
     iplLoaded = true
@@ -305,7 +300,9 @@ end
 
 local function unloadSceneIpl()
     if not iplLoaded then return end
-    RemoveIpl(Config.Scene.ipl)
+    if Config.Scene.ipl and Config.Scene.ipl ~= '' then
+        RemoveIpl(Config.Scene.ipl)
+    end
     iplLoaded = false
     debug('v2: IPL removed')
 end

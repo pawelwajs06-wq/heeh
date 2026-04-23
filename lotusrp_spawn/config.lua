@@ -30,29 +30,17 @@ Config.Debug = true
 -- ============================================================
 
 Config.Scene = {
-    -- Eclipse Towers MP Penthouse. Alternatywy do przetestowania:
-    -- 'apa_v_mp_h_01_a' (High-End 1 / Modern)
-    -- 'apa_v_mp_h_08_a' (Eclipse Towers Apt 3 / High-End 8) — domyślny
-    -- 'apa_v_mp_h_09_a' (High-End 9)
-    ipl = 'apa_v_mp_h_08_a',
+    -- Pivot do rezydencji Michaela (Rockford Hills). Dom jest zawsze
+    -- załadowany w wanilijnym GTA V — nie potrzebujemy IPL/DLC map/
+    -- prop-set gimnastyki typowej dla MP apartamentów.
+    ipl = nil,                -- nil/false = pomiń RequestIpl
+    interiorPropSets = nil,   -- bez prop setów
 
-    -- Dokładne coords apartamentu Eclipse Apt 3 (potwierdzić po IPL load):
-    apartmentOrigin = vector3(-774.0131, 342.0518, 196.6864),
-    apartmentHeading = 0.0,
-
-    -- Nazwy prop setów do włączenia po IPL load. MP apartamenty ładują
-    -- tylko szkielet bez dekoracji — EnableInteriorProp włącza warstwy
-    -- ścian/mebli/stylu. Próbujemy wszystkich znanych nazw; engine
-    -- milcząco ignoruje te które nie istnieją w tym interiorze.
-    interiorPropSets = {
-        'Int01_mp_h_08',
-        'Int01_mp_h_08_Style01',
-        'Int01_mp_h_08_Style02',
-        'v_h08_Style01',
-        'entity_set_main',
-        'entity_set_trims_01',
-        'entity_set_style_01',
-    },
+    -- Parter rezydencji, okolice salonu/szklanej ściany z widokiem
+    -- na basen i Vinewood. Dokładne coords do dopieszczenia przez
+    -- /lotusrp_spawn_v2_save_pos po wejściu do domu.
+    apartmentOrigin = vector3(-802.311, 175.9376, 72.1668),
+    apartmentHeading = 180.0,
 }
 
 Config.WorldState = {
@@ -61,10 +49,11 @@ Config.WorldState = {
     weather = 'CLEAR',
 }
 
--- Pose przy oknie lofta. Konkretne coords do dostrojenia in-game
--- (użyj vMenu albo LambdaMenu + /save, wklej tutaj).
+-- Pose postaci w salonie Michaela. Stojąc przy szklanej ścianie
+-- patrzącej w stronę basenu/Vinewood (heading ~180 = twarz na południe).
+-- Dostrój przez /lotusrp_spawn_v2_save_pos.
 Config.LoftPed = {
-    coords = vector3(-774.9, 342.8, 196.69),
+    coords = vector3(-803.5, 179.8, 72.17),
     heading = 180.0,
     scenario = 'WORLD_HUMAN_SMOKING',
     defaultModel = 'mp_m_freemode_01',
@@ -73,43 +62,48 @@ Config.LoftPed = {
 -- Waypoints kamery dla 7s animacji (spec §4):
 -- phase, coords, rot (euler xyz), fov, duration_ms, easing_in, easing_out
 -- easing: 0=linear, 1=ease in-out (smooth), zalecane 1,1 dla filmowego
+-- Waypointy kamery dla rezydencji Michaela (Rockford Hills).
+-- Start: lot drona nad dzielnicą, patrząc na willę.
+-- Koniec: 3/4 za plecami postaci stojącej przy szklanej ścianie
+-- — lewa 1/3 ekranu to widok na basen/Vinewood (pod panelem UI).
+-- Coords do iteracyjnego dopieszczenia przez /lotusrp_spawn_v2_save_cam.
 Config.CameraWaypoints = {
     {
         phase = 'intro_wide',
-        coords = vector3(-750.0, 340.0, 400.0),
-        rot = vector3(-25.0, 0.0, 90.0),
-        fov = 50.0,
+        coords = vector3(-810.0, 160.0, 180.0),
+        rot = vector3(-45.0, 0.0, 20.0),
+        fov = 55.0,
         duration = 1500,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'approach',
-        coords = vector3(-770.0, 341.0, 250.0),
-        rot = vector3(-10.0, 0.0, 90.0),
-        fov = 45.0,
+        coords = vector3(-806.0, 168.0, 110.0),
+        rot = vector3(-30.0, 0.0, 10.0),
+        fov = 50.0,
         duration = 2000,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'enter_loft',
-        coords = vector3(-773.5, 341.5, 200.0),
-        rot = vector3(0.0, 0.0, 90.0),
-        fov = 42.0,
+        coords = vector3(-802.0, 181.0, 75.0),
+        rot = vector3(-5.0, 0.0, 180.0),
+        fov = 45.0,
         duration = 1000,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'orbit',
-        coords = vector3(-774.8, 343.2, 197.5),
-        rot = vector3(0.0, 0.0, 160.0),
+        coords = vector3(-800.5, 179.0, 73.0),
+        rot = vector3(0.0, 0.0, 220.0),
         fov = 42.0,
         duration = 1500,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'settle',
-        coords = vector3(-775.4, 343.5, 197.2),
-        rot = vector3(-2.0, 0.0, 205.0),
+        coords = vector3(-801.2, 177.8, 73.0),
+        rot = vector3(-2.0, 0.0, 340.0),
         fov = 40.0,
         duration = 1000,
         easing_in = 1, easing_out = 1,
@@ -118,8 +112,11 @@ Config.CameraWaypoints = {
 
 Config.Tv = {
     model = 'prop_tv_flat_01',
-    coords = vector3(-773.7, 344.0, 197.1),
-    heading = 270.0,
+    -- Ustawiony na ścianie w salonie Michaela, w kadrze kamery settle,
+    -- po stronie która nie koliduje z panelem UI charselect po lewej.
+    -- Dostrój przez /lotusrp_spawn_v2_save_pos.
+    coords = vector3(-806.0, 176.3, 72.6),
+    heading = 90.0,
     logoUrl = 'nui://lotusrp_spawn/html/tv.html',
     textureDict = 'lotusrp_tv_dict',
     textureName = 'lotusrp_tv_logo',
