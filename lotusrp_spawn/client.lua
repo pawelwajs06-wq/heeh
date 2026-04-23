@@ -480,6 +480,21 @@ RegisterCommand('lotusrp_spawn_v2_save_cam', function()
     ))
 end, false)
 
+-- Łapie aktualną pozycję/rotację/FOV kamery gameplayu — działa w noclip.
+-- Celuj myszką w noclipie w miejsce, które ma być kadrem, odpal komendę,
+-- wartości wejdą do konsoli (F8) i serverlogu. Do harvestowania waypointów
+-- kamery bez uruchomionej sekwencji v2.
+RegisterCommand('lotusrp_spawn_v2_save_gameplaycam', function()
+    local c = GetGameplayCamCoord()
+    local r = GetGameplayCamRot(2)
+    local fov = GetGameplayCamFov()
+    local out = ('[lotusrp_spawn v2/save_gameplaycam] coords = vector3(%.4f, %.4f, %.4f), rot = vector3(%.4f, %.4f, %.4f), fov = %.2f'):format(
+        c.x, c.y, c.z, r.x, r.y, r.z, fov
+    )
+    print(out)
+    debug(out)
+end, false)
+
 -- Teleport directly to current Config.Scene.apartmentOrigin without
 -- running the full sequence — useful to verify the apartmentOrigin is
 -- inside the loaded interior before tuning waypoints.
