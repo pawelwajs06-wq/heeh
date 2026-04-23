@@ -1,5 +1,3 @@
-local cinematicCam = nil
-local cinematicActive = false
 local spawnReady = false
 local introFinished = false
 local handedOff = false
@@ -113,185 +111,19 @@ local function spawnPreviewPed()
     debug('Preview ped spawned at barierka')
 end
 
-local function prepPlayer()
-    local ped = PlayerPedId()
-    local pos = Config.Location.playerSpawn
-
-    RequestCollisionAtCoord(pos.x, pos.y, pos.z)
-    local attempts = 0
-    while not HasCollisionLoadedAroundEntity(ped) and attempts < 50 do
-        Wait(100)
-        attempts = attempts + 1
-    end
-
-    SetEntityCoords(ped, pos.x + 3.0, pos.y + 3.0, pos.z + 2.0, false, false, false, false)
-    SetEntityHeading(ped, Config.Location.playerHeading)
-
-    if Config.Player.frozen then FreezeEntityPosition(ped, true) end
-    if Config.Player.invincible then SetEntityInvincible(ped, true) end
-    if Config.Player.noCollision then SetEntityCollision(ped, false, false) end
-    if Config.Player.invisible then setPlayerInvisible(ped, true) end
-
-    NetworkSetEntityInvisibleToNetwork(ped, true)
-
-    debug('Player prepped at ' .. tostring(pos))
-end
-
-local function setWorldState()
-    if Config.Location.worldTime then
-        NetworkOverrideClockTime(Config.Location.worldTime, 0, 0)
-    end
-    if Config.Location.worldWeather then
-        ClearOverrideWeather()
-        ClearWeatherTypePersist()
-        SetWeatherTypeNowPersist(Config.Location.worldWeather)
-        SetWeatherTypeNow(Config.Location.worldWeather)
-    end
-    debug('World state set')
-end
-
 local function showCinematicBars()
     SendNUIMessage({
         action = 'showBars',
-        barHeightPercent = Config.Cinematic.barHeightPercent,
-        fadeInMs = Config.Cinematic.fadeInMs,
+        barHeightPercent = Config.CinematicV2.barHeightPercent,
+        fadeInMs = Config.CinematicV2.fadeInMs,
     })
 end
 
 local function hideCinematicBars()
     SendNUIMessage({
         action = 'hideBars',
-        fadeOutMs = Config.Cinematic.fadeOutMs,
+        fadeOutMs = Config.CinematicV2.fadeOutMs,
     })
-end
-
-local function startCinematicCamera()
-    if cinematicActive then return end
-    cinematicActive = true
-
-    local focus = Config.Location.focusPoint
-    local cam = Config.Camera
-
-    local initialX = focus.x + math.cos(math.rad(cam.startAngle)) * cam.startRadius
-    local initialY = focus.y + math.sin(math.rad(cam.startAngle)) * cam.startRadius
-    local initialZ = focus.z + cam.height
-
-    cinematicCam = CreateCamWithParams(
-        'DEFAULT_SCRIPTED_CAMERA',
-        initialX, initialY, initialZ,
-        0.0, 0.0, 0.0,
-        cam.fov,
-        false, 0
-    )
-
-    PointCamAtCoord(
-        cinematicCam,
-        focus.x + cam.lookOffset.x,
-        focus.y + cam.lookOffset.y,
-        focus.z + cam.lookOffset.z
-    )
-
-    SetCamActive(cinematicCam, true)
-    RenderScriptCams(true, false, 0, true, true)
-
-    debug('Cinematic camera activated')
-
-    CreateThread(function()
-        local startTime = GetGameTimer()
-
-        while cinematicActive and not handedOff do
-            local elapsedSec = (GetGameTimer() - startTime) / 1000.0
-            local angle = cam.startAngle + (elapsedSec * cam.rotationSpeed * 10.0)
-            local zoomPhase = (elapsedSec % cam.zoomCycleSeconds) / cam.zoomCycleSeconds
-            local zoomCurve = 0.5 - 0.5 * math.cos(zoomPhase * 2 * math.pi)
-            local radius = cam.startRadius + (cam.endRadius - cam.startRadius) * zoomCurve
-
-            local x = focus.x + math.cos(math.rad(angle)) * radius
-            local y = focus.y + math.sin(math.rad(angle)) * radius
-            local z = focus.z + cam.height
-
-            SetCamCoord(cinematicCam, x, y, z)
-            PointCamAtCoord(
-                cinematicCam,
-                focus.x + cam.lookOffset.x,
-                focus.y + cam.lookOffset.y,
-                focus.z + cam.lookOffset.z
-            )
-
-            Wait(0)
-        end
-
-        debug('Camera orbit loop exited (handedOff=' .. tostring(handedOff) .. ')')
-    end)
-end
-
-local function stopCinematicCamera()
-    cinematicActive = false
-    Wait(50)
-    if cinematicCam then
-        RenderScriptCams(false, false, 0, true, true)
-        DestroyCam(cinematicCam, false)
-        cinematicCam = nil
-        debug('Cinematic camera destroyed')
-    end
-end
-
-local function disableControlsLoop()
-    CreateThread(function()
-        while cinematicActive do
-            DisableAllControlActions(0)
-            DisableAllControlActions(1)
-            DisableAllControlActions(2)
-            EnableControlAction(0, 245, true)
-            Wait(0)
-        end
-    end)
-end
-
-local function startSpawnSequence()
-    debug('Starting spawn sequence')
-    introFinished = false
-    handedOff = false
-
-    prepPlayer()
-    setWorldState()
-    spawnPreviewPed()
-    startCinematicCamera()
-    showCinematicBars()
-    disableControlsLoop()
-
-    spawnReady = true
-    TriggerEvent('lotusrp:spawn:cameraReady')
-    debug('Camera ready - starting intro delay (' .. Config.Cinematic.introDurationMs .. 'ms)')
-
-    CreateThread(function()
-        Wait(Config.Cinematic.introDurationMs)
-        introFinished = true
-        TriggerEvent('lotusrp:spawn:introFinished')
-        TriggerEvent('lotusrp:spawn:ready')
-        debug('Intro finished - UI resources can now show')
-    end)
-end
-
-local function endSpawnSequence()
-    debug('Ending spawn sequence')
-
-    hideCinematicBars()
-    stopCinematicCamera()
-    destroyPreviewPed()
-
-    local ped = PlayerPedId()
-    if Config.Player.frozen then FreezeEntityPosition(ped, false) end
-    if Config.Player.invincible then SetEntityInvincible(ped, false) end
-    if Config.Player.noCollision then SetEntityCollision(ped, true, true) end
-    if Config.Player.invisible then setPlayerInvisible(ped, false) end
-
-    NetworkSetEntityInvisibleToNetwork(ped, false)
-
-    spawnReady = false
-    introFinished = false
-    handedOff = false
-    TriggerEvent('lotusrp:spawn:ended')
 end
 
 AddEventHandler('lotusrp:splash:finished', function()
@@ -300,7 +132,7 @@ AddEventHandler('lotusrp:splash:finished', function()
 end)
 
 RegisterNetEvent('lotusrp:spawn:end', function()
-    endSpawnSequence()
+    endV2SpawnSequence()
 end)
 
 exports('IsSpawnReady', function() return spawnReady end)
@@ -313,9 +145,9 @@ exports('WaitForIntro', function()
     while not introFinished do Wait(100) end
     return true
 end)
-exports('EndSpawnSequence', function() endSpawnSequence() end)
+exports('EndSpawnSequence', function() endV2SpawnSequence() end)
 exports('GetCinematicCamera', function() return v2Cam end)
-exports('GetFocusPoint', function() return Config.Location.focusPoint end)
+exports('GetFocusPoint', function() return Config.Scene.apartmentOrigin end)
 exports('GetPreviewPed', function() return previewPed end)
 
 exports('HandOffCamera', function()
@@ -392,10 +224,15 @@ RegisterCommand('lotusrp_spawn_end', function()
 end, false)
 
 RegisterCommand('lotusrp_spawn_status', function()
-    debug('cinematicActive=' .. tostring(cinematicActive))
+    debug('=== V2 SPAWN STATUS ===')
+    debug('sceneActive=' .. tostring(sceneActive))
+    debug('v2CamActive=' .. tostring(v2CamActive))
+    debug('v2CurrentPhase=' .. tostring(v2CurrentPhase))
+    debug('iplLoaded=' .. tostring(iplLoaded))
     debug('spawnReady=' .. tostring(spawnReady))
     debug('introFinished=' .. tostring(introFinished))
     debug('handedOff=' .. tostring(handedOff))
+    debug('tvProp=' .. tostring(tvProp))
     debug('previewPed=' .. tostring(previewPed))
     if previewPed and DoesEntityExist(previewPed) then
         local c = GetEntityCoords(previewPed)

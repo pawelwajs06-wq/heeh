@@ -5,42 +5,6 @@ Config.RoutingBucket = Config.RoutingBucket or {
 }
 Config.Debug = Config.Debug ~= false
 
-Config.Location = {
-    focusPoint = vector3(501.45, 5605.36, 797.91),
-
-    playerSpawn = vector3(501.45, 5605.36, 797.91),
-
-    playerHeading = 355.01,
-
-    worldTime = 19,
-
-    worldWeather = 'EXTRASUNNY',
-}
-
-Config.Camera = {
-    startRadius = 22.0,
-    endRadius = 14.0,
-
-    height = 3.5,
-
-    startAngle = 0.0,
-    rotationSpeed = 0.35,
-
-    zoomCycleSeconds = 40.0,
-
-    fov = 50.0,
-
-    lookOffset = vector3(0.0, 0.0, 0.5),
-}
-
-Config.Cinematic = {
-    barHeightPercent = 8,
-    fadeInMs = 800,
-    fadeOutMs = 500,
-
-    introDurationMs = 6000,
-}
-
 Config.Player = {
     invisible = true,
     noCollision = true,
@@ -63,8 +27,6 @@ Config.Debug = true
 
 -- ============================================================
 -- v2 config (nowa scena — rework per 2026-04-23 spec)
--- Stare pola (Config.Location, Config.Camera itd.) pozostają aktywne
--- dopóki client.lua nie zostanie w pełni zmigrowany (Task 6+).
 -- ============================================================
 
 Config.Scene = {
