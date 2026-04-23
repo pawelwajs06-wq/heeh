@@ -1,4 +1,9 @@
-Config = {}
+Config = Config or {}
+Config.RoutingBucket = Config.RoutingBucket or {
+    offset = 1000,
+    disableWorldPopulation = true,
+}
+Config.Debug = Config.Debug ~= false
 
 Config.Location = {
     focusPoint = vector3(501.45, 5605.36, 797.91),
