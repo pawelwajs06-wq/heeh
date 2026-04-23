@@ -470,14 +470,88 @@ local function positionPlayerAtWindow()
     debug('v2: player positioned at window with scenario ' .. Config.LoftPed.scenario)
 end
 
+local tvProp = nil
+local tvDui = nil
+local tvTxd = nil
+
+local function spawnTvWithLogo()
+    -- Spawn TV prop
+    local modelHash = loadModelAsync(Config.Tv.model)
+    if not modelHash then
+        debug('v2: FAIL — could not load TV model ' .. Config.Tv.model)
+        return false
+    end
+
+    local p = Config.Tv.coords
+    tvProp = CreateObject(modelHash, p.x, p.y, p.z, false, true, false)
+    SetEntityHeading(tvProp, Config.Tv.heading)
+    FreezeEntityPosition(tvProp, true)
+    SetModelAsNoLongerNeeded(modelHash)
+    debug('v2: TV prop spawned')
+
+    -- Create DUI
+    tvDui = CreateDui(Config.Tv.logoUrl, 1920, 1080)
+    if not tvDui then
+        debug('v2: FAIL — CreateDui returned nil')
+        return false
+    end
+
+    -- Create runtime txd + texture from DUI
+    tvTxd = CreateRuntimeTxd(Config.Tv.textureDict)
+    local duiHandle = GetDuiHandle(tvDui)
+    CreateRuntimeTextureFromDuiHandle(tvTxd, Config.Tv.textureName, duiHandle)
+
+    -- Replace TV screen texture
+    AddReplaceTexture(
+        Config.Tv.model,
+        Config.Tv.targetModelTexture,
+        Config.Tv.textureDict,
+        Config.Tv.textureName
+    )
+
+    debug('v2: TV logo DUI attached')
+    return true
+end
+
+local function destroyTv()
+    if tvProp and DoesEntityExist(tvProp) then
+        RemoveReplaceTexture(Config.Tv.model, Config.Tv.targetModelTexture)
+        DeleteEntity(tvProp)
+    end
+    tvProp = nil
+
+    if tvDui then
+        DestroyDui(tvDui)
+        tvDui = nil
+    end
+    -- tvTxd nie ma explicit destroy — GCowane przez game
+    tvTxd = nil
+    debug('v2: TV destroyed')
+end
+
 RegisterCommand('lotusrp_spawn_v2_scene_test', function()
-    debug('v2 scene test: loading IPL + world state + player pose')
+    debug('v2 scene test: full scene (IPL + world + player + TV)')
     if loadSceneIpl() then
         applyWorldStateV2()
         Wait(500)
         positionPlayerAtWindow()
+        Wait(300)
+        spawnTvWithLogo()
         debug('v2 scene test: complete')
     end
+end, false)
+
+RegisterCommand('lotusrp_spawn_v2_scene_cleanup', function()
+    destroyTv()
+    unloadSceneIpl()
+    local ped = PlayerPedId()
+    FreezeEntityPosition(ped, false)
+    SetEntityInvincible(ped, false)
+    SetEntityCollision(ped, true, true)
+    setPlayerInvisible(ped, false)
+    NetworkSetEntityInvisibleToNetwork(ped, false)
+    ClearPedTasks(ped)
+    debug('v2 scene test: cleaned up')
 end, false)
 
 AddEventHandler('onResourceStop', function(resourceName)
