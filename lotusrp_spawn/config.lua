@@ -30,17 +30,15 @@ Config.Debug = true
 -- ============================================================
 
 Config.Scene = {
-    -- Pivot do rezydencji Michaela (Rockford Hills). Dom jest zawsze
-    -- załadowany w wanilijnym GTA V — nie potrzebujemy IPL/DLC map/
-    -- prop-set gimnastyki typowej dla MP apartamentów.
-    ipl = nil,                -- nil/false = pomiń RequestIpl
-    interiorPropSets = nil,   -- bez prop setów
+    -- Taras na dachu (Vinewood Hills), otwarta przestrzeń z leżakami
+    -- i panoramą LS. Brak interioru do ładowania — world jest zawsze
+    -- streamowany w tym rejonie, wystarczy pre-stream przed kamerą.
+    ipl = nil,
+    interiorPropSets = nil,
 
-    -- Parter rezydencji, okolice salonu/szklanej ściany z widokiem
-    -- na basen i Vinewood. Dokładne coords do dopieszczenia przez
-    -- /lotusrp_spawn_v2_save_pos po wejściu do domu.
-    apartmentOrigin = vector3(-802.311, 175.9376, 72.1668),
-    apartmentHeading = 180.0,
+    -- Środek sceny — dla pre-streamingu i jako fallback origin.
+    apartmentOrigin = vector3(-1031.35, 656.00, 156.44),
+    apartmentHeading = 196.99,
 }
 
 Config.WorldState = {
@@ -49,81 +47,82 @@ Config.WorldState = {
     weather = 'CLEAR',
 }
 
--- Pose postaci w salonie Michaela. Stojąc przy szklanej ścianie
--- patrzącej w stronę basenu/Vinewood (heading ~180 = twarz na południe).
--- Dostrój przez /lotusrp_spawn_v2_save_pos.
+-- Pozycja gracza — środkowy leżak na tarasie.
+-- PROP_HUMAN_SEAT_SUNLOUNGER przywiązuje peda do najbliższego leżaka
+-- plażowego — ped kładzie się automatycznie.
 Config.LoftPed = {
-    coords = vector3(-803.5, 179.8, 72.17),
-    heading = 180.0,
-    scenario = 'WORLD_HUMAN_SMOKING',
+    coords = vector3(-1031.35, 656.00, 156.44),
+    heading = 196.99,
+    scenario = 'PROP_HUMAN_SEAT_SUNLOUNGER',
     defaultModel = 'mp_m_freemode_01',
+}
+
+-- Dodatkowe NPC na bocznych leżakach (obok gracza). Spawnowane przy
+-- starcie sceny, kasowane w endV2SpawnSequence. Każdy wpis ma własny
+-- model + coords + heading + scenariusz.
+Config.ExtraPeds = {
+    {
+        name = 'lewy_lezak',
+        model = 's_f_y_stripper_01',
+        coords = vector3(-1032.64, 655.85, 156.44),
+        heading = 208.30,
+        scenario = 'PROP_HUMAN_SEAT_SUNLOUNGER',
+    },
+    {
+        name = 'prawy_lezak',
+        model = 's_f_y_stripper_02',
+        coords = vector3(-1030.07, 655.75, 156.44),
+        heading = 179.13,
+        scenario = 'PROP_HUMAN_SEAT_SUNLOUNGER',
+    },
 }
 
 -- Waypoints kamery dla 7s animacji (spec §4):
 -- phase, coords, rot (euler xyz), fov, duration_ms, easing_in, easing_out
 -- easing: 0=linear, 1=ease in-out (smooth), zalecane 1,1 dla filmowego
--- Waypointy kamery dla rezydencji Michaela (Rockford Hills).
--- Start: lot drona nad dzielnicą, patrząc na willę.
--- Koniec: 3/4 za plecami postaci stojącej przy szklanej ścianie
--- — lewa 1/3 ekranu to widok na basen/Vinewood (pod panelem UI).
--- Coords do iteracyjnego dopieszczenia przez /lotusrp_spawn_v2_save_cam.
+-- Waypointy kamery dla sceny tarasowej — 4 punkty dostarczone przez
+-- użytkownika (pozycja + heading, pitch i FOV oszacowane).
+-- Phase easing 1,1 = cubic in-out (smooth cinematic).
+-- Pitch (rot.x) oszacowany z różnicy wysokości między waypointami —
+-- kamera startuje wysoko patrząc w dół, kończy horyzontalnie przy leżakach.
 Config.CameraWaypoints = {
     {
         phase = 'intro_wide',
-        coords = vector3(-810.0, 160.0, 180.0),
-        rot = vector3(-45.0, 0.0, 20.0),
-        fov = 55.0,
-        duration = 1500,
+        coords = vector3(-1106.35, 555.08, 189.93),
+        rot = vector3(-25.0, 0.0, 321.08),
+        fov = 52.0,
+        duration = 1800,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'approach',
-        coords = vector3(-806.0, 168.0, 110.0),
-        rot = vector3(-30.0, 0.0, 10.0),
-        fov = 50.0,
+        coords = vector3(-1061.32, 606.16, 171.50),
+        rot = vector3(-15.0, 0.0, 325.72),
+        fov = 46.0,
+        duration = 2200,
+        easing_in = 1, easing_out = 1,
+    },
+    {
+        phase = 'enter',
+        coords = vector3(-1031.47, 627.43, 159.85),
+        rot = vector3(-5.0, 0.0, 357.93),
+        fov = 42.0,
         duration = 2000,
         easing_in = 1, easing_out = 1,
     },
     {
-        phase = 'enter_loft',
-        coords = vector3(-802.0, 181.0, 75.0),
-        rot = vector3(-5.0, 0.0, 180.0),
-        fov = 45.0,
-        duration = 1000,
-        easing_in = 1, easing_out = 1,
-    },
-    {
-        phase = 'orbit',
-        coords = vector3(-800.5, 179.0, 73.0),
-        rot = vector3(0.0, 0.0, 220.0),
-        fov = 42.0,
-        duration = 1500,
-        easing_in = 1, easing_out = 1,
-    },
-    {
         phase = 'settle',
-        coords = vector3(-801.2, 177.8, 73.0),
-        rot = vector3(-2.0, 0.0, 340.0),
-        fov = 40.0,
+        coords = vector3(-1030.84, 653.25, 157.61),
+        rot = vector3(-2.0, 0.0, 8.36),
+        fov = 38.0,
         duration = 1000,
         easing_in = 1, easing_out = 1,
     },
 }
 
-Config.Tv = {
-    model = 'prop_tv_flat_01',
-    -- Ustawiony na ścianie w salonie Michaela, w kadrze kamery settle,
-    -- po stronie która nie koliduje z panelem UI charselect po lewej.
-    -- Dostrój przez /lotusrp_spawn_v2_save_pos.
-    coords = vector3(-806.0, 176.3, 72.6),
-    heading = 90.0,
-    logoUrl = 'nui://lotusrp_spawn/html/tv.html',
-    textureDict = 'lotusrp_tv_dict',
-    textureName = 'lotusrp_tv_logo',
-    -- Nazwa texture w modelu TV do podmiany (zweryfikuj w OpenIV
-    -- jeśli nie działa — często 'Screen' lub 'tvscreen')
-    targetModelTexture = 'Screen',
-}
+-- TV wyłączony dla sceny tarasowej — brak ściany do postawienia go.
+-- Gdy Config.Tv = nil, spawnTvWithLogo() w client.lua jest pomijane.
+Config.Tv = nil
 
 Config.CinematicV2 = {
     barHeightPercent = 8,

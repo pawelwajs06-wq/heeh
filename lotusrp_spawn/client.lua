@@ -398,6 +398,11 @@ local tvDui = nil
 local tvTxd = nil
 
 local function spawnTvWithLogo()
+    if not Config.Tv then
+        debug('v2: Config.Tv = nil, skipping TV spawn')
+        return true
+    end
+
     -- Spawn TV prop
     local modelHash = loadModelAsync(Config.Tv.model)
     if not modelHash then
@@ -438,7 +443,9 @@ end
 
 local function destroyTv()
     if tvProp and DoesEntityExist(tvProp) then
-        RemoveReplaceTexture(Config.Tv.model, Config.Tv.targetModelTexture)
+        if Config.Tv then
+            RemoveReplaceTexture(Config.Tv.model, Config.Tv.targetModelTexture)
+        end
         DeleteEntity(tvProp)
     end
     tvProp = nil
@@ -452,20 +459,74 @@ local function destroyTv()
     debug('v2: TV destroyed')
 end
 
+-- ============================================================
+-- Extra NPC peds on side loungers (Config.ExtraPeds)
+-- ============================================================
+
+local extraPeds = {}
+
+local function destroyExtraPeds()
+    for _, ped in ipairs(extraPeds) do
+        if DoesEntityExist(ped) then
+            ClearPedTasks(ped)
+            DeleteEntity(ped)
+        end
+    end
+    extraPeds = {}
+    debug('v2: extra peds destroyed')
+end
+
+local function spawnExtraPeds()
+    if not Config.ExtraPeds or #Config.ExtraPeds == 0 then
+        debug('v2: no extra peds configured')
+        return
+    end
+
+    destroyExtraPeds()
+
+    for _, spec in ipairs(Config.ExtraPeds) do
+        local modelHash = loadModelAsync(spec.model)
+        if not modelHash then
+            debug('v2: FAIL — could not load extra ped model ' .. tostring(spec.model))
+        else
+            local c = spec.coords
+            local ped = CreatePed(4, modelHash, c.x, c.y, c.z, spec.heading, false, true)
+            if DoesEntityExist(ped) then
+                SetBlockingOfNonTemporaryEvents(ped, true)
+                SetPedCanRagdoll(ped, false)
+                SetEntityInvincible(ped, true)
+                SetPedFleeAttributes(ped, 0, false)
+                SetPedConfigFlag(ped, 32, true)
+                SetEntityAsMissionEntity(ped, true, true)
+
+                ClearPedTasks(ped)
+                Wait(50)
+                TaskStartScenarioInPlace(ped, spec.scenario, 0, true)
+
+                table.insert(extraPeds, ped)
+                debug(('v2: extra ped %s spawned (%s)'):format(spec.name or '?', spec.model))
+            end
+            SetModelAsNoLongerNeeded(modelHash)
+        end
+    end
+end
+
 RegisterCommand('lotusrp_spawn_v2_scene_test', function()
-    debug('v2 scene test: full scene (IPL + world + player + TV)')
+    debug('v2 scene test: full scene (IPL + world + player + TV + extra peds)')
     if loadSceneIpl() then
         applyWorldStateV2()
         Wait(500)
         positionPlayerAtWindow()
         Wait(300)
         spawnTvWithLogo()
+        spawnExtraPeds()
         debug('v2 scene test: complete')
     end
 end, false)
 
 RegisterCommand('lotusrp_spawn_v2_scene_cleanup', function()
     destroyTv()
+    destroyExtraPeds()
     clearWorldStateV2()
     unloadSceneIpl()
     local ped = PlayerPedId()
@@ -638,6 +699,7 @@ startV2SpawnSequence = function()
     positionPlayerAtWindow()
     Wait(300)
     spawnTvWithLogo()
+    spawnExtraPeds()
     Wait(200)
 
     showCinematicBars()
@@ -679,6 +741,7 @@ endV2SpawnSequence = function()
     hideCinematicBars()
     stopV2Camera()
     destroyTv()
+    destroyExtraPeds()
     clearWorldStateV2()
 
     local ped = PlayerPedId()
@@ -700,6 +763,7 @@ AddEventHandler('onResourceStop', function(resourceName)
         if sceneActive then endV2SpawnSequence() end
         destroyPreviewPed()
         destroyTv()
+        destroyExtraPeds()
         unloadSceneIpl()
     end
 end)
