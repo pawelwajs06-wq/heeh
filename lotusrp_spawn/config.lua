@@ -115,45 +115,40 @@ Config.ExtraPeds = {
     },
 }
 
--- Waypoints kamery dla 7s animacji (spec §4):
--- phase, coords, rot (euler xyz), fov, duration_ms, easing_in, easing_out
--- easing: 0=linear, 1=ease in-out (smooth), zalecane 1,1 dla filmowego
--- Waypointy kamery dla sceny tarasowej — 4 punkty dostarczone przez
--- użytkownika (pozycja + heading, pitch i FOV oszacowane).
--- Phase easing 1,1 = cubic in-out (smooth cinematic).
--- Pitch (rot.x) oszacowany z różnicy wysokości między waypointami —
--- kamera startuje wysoko patrząc w dół, kończy horyzontalnie przy leżakach.
+-- Waypointy kamery z poprawionym pitch — patrzenie W DÓŁ na leżaki.
+-- rot.x (pitch) ujemny = w dół. Z kamery podniesione o 10-15m vs v1
+-- żeby kompensować ostrzejszy pitch i trzymać taras w kadrze.
 Config.CameraWaypoints = {
     {
         phase = 'intro_wide',
-        coords = vector3(-1106.35, 555.08, 189.93),
-        rot = vector3(-25.0, 0.0, 321.08),
-        fov = 52.0,
+        coords = vector3(-1106.35, 555.08, 205.0),
+        rot = vector3(-35.0, 0.0, 321.08),
+        fov = 55.0,
         duration = 1800,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'approach',
-        coords = vector3(-1061.32, 606.16, 171.50),
-        rot = vector3(-15.0, 0.0, 325.72),
-        fov = 46.0,
+        coords = vector3(-1061.32, 606.16, 180.0),
+        rot = vector3(-28.0, 0.0, 325.72),
+        fov = 48.0,
         duration = 2200,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'enter',
-        coords = vector3(-1031.47, 627.43, 159.85),
-        rot = vector3(-5.0, 0.0, 357.93),
-        fov = 42.0,
+        coords = vector3(-1031.47, 627.43, 165.0),
+        rot = vector3(-20.0, 0.0, 357.93),
+        fov = 44.0,
         duration = 2000,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'settle',
-        coords = vector3(-1030.84, 653.25, 157.61),
-        rot = vector3(-2.0, 0.0, 8.36),
-        fov = 38.0,
-        duration = 1000,
+        coords = vector3(-1030.84, 654.80, 159.5),
+        rot = vector3(-18.0, 0.0, 10.0),
+        fov = 36.0,
+        duration = 1200,
         easing_in = 1, easing_out = 1,
     },
 }
