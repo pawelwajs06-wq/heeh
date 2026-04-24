@@ -116,4 +116,49 @@ RegisterCommand('lotus_lounger', function()
     ))
 end, false)
 
-print('[lotusrp_devtools] loaded — commands: /lotus_pos /lotus_cam /lotus_int /lotus_scan /lotus_lounger')
+-- Scene debug commands - wrappers nad exports z lotusrp_spawn
+RegisterCommand('lotus_scene_start', function()
+    if GetResourceState('lotusrp_spawn') ~= 'started' then
+        out('scene', 'lotusrp_spawn nie jest uruchomiony')
+        return
+    end
+    exports.lotusrp_spawn:DebugStartScene()
+    out('scene', 'scene started')
+end, false)
+
+RegisterCommand('lotus_scene_end', function()
+    if GetResourceState('lotusrp_spawn') ~= 'started' then
+        out('scene', 'lotusrp_spawn nie jest uruchomiony')
+        return
+    end
+    exports.lotusrp_spawn:DebugEndScene()
+    out('scene', 'scene ended')
+end, false)
+
+RegisterCommand('lotus_scene_cam', function()
+    if GetResourceState('lotusrp_spawn') ~= 'started' then
+        out('scene', 'lotusrp_spawn nie jest uruchomiony')
+        return
+    end
+    local cam = exports.lotusrp_spawn:DebugSaveCinematicCam()
+    if not cam then
+        out('scene', 'brak aktywnej kamery script (scena nie trwa?)')
+        return
+    end
+    out('scene', ('cam coords=vector3(%.4f, %.4f, %.4f), rot=vector3(%.4f, %.4f, %.4f), fov=%.2f'):format(
+        cam.coords.x, cam.coords.y, cam.coords.z,
+        cam.rot.x, cam.rot.y, cam.rot.z,
+        cam.fov
+    ))
+end, false)
+
+RegisterCommand('lotus_scene_tp', function()
+    if GetResourceState('lotusrp_spawn') ~= 'started' then
+        out('scene', 'lotusrp_spawn nie jest uruchomiony')
+        return
+    end
+    exports.lotusrp_spawn:DebugTeleportToScene()
+    out('scene', 'tp do apartmentOrigin')
+end, false)
+
+print('[lotusrp_devtools] loaded — commands: /lotus_pos /lotus_cam /lotus_int /lotus_scan /lotus_lounger /lotus_scene_start /lotus_scene_end /lotus_scene_cam /lotus_scene_tp')

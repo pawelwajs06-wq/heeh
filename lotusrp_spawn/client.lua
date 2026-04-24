@@ -158,6 +158,23 @@ end)
 
 exports('HideCinematicBars', function() hideCinematicBars() end)
 
+-- Debug exports for lotusrp_devtools
+exports('DebugStartScene', function() startV2SpawnSequence() end)
+exports('DebugEndScene', function() endV2SpawnSequence() end)
+exports('DebugSaveCinematicCam', function()
+    if not v2Cam or not DoesCamExist(v2Cam) then return nil end
+    return {
+        coords = GetCamCoord(v2Cam),
+        rot = GetCamRot(v2Cam, 2),
+        fov = GetCamFov(v2Cam),
+    }
+end)
+exports('DebugTeleportToScene', function()
+    local p = Config.Scene.apartmentOrigin
+    streamSceneArea(p, 75.0, 5000)
+    SetEntityCoords(PlayerPedId(), p.x, p.y, p.z, false, false, false, false)
+end)
+
 exports('UpdatePreviewPedAppearance', function(skinData, gender)
     if not previewPed or not DoesEntityExist(previewPed) then
         debug('UpdatePreviewPedAppearance called but no previewPed')
@@ -510,106 +527,6 @@ local function spawnExtraPeds()
         end
     end
 end
-
-RegisterCommand('lotusrp_spawn_v2_scene_test', function()
-    debug('v2 scene test: full scene (IPL + world + player + TV + extra peds)')
-    if loadSceneIpl() then
-        applyWorldStateV2()
-        Wait(500)
-        positionPlayerAtWindow()
-        Wait(300)
-        spawnTvWithLogo()
-        spawnExtraPeds()
-        debug('v2 scene test: complete')
-    end
-end, false)
-
-RegisterCommand('lotusrp_spawn_v2_scene_cleanup', function()
-    destroyTv()
-    destroyExtraPeds()
-    clearWorldStateV2()
-    unloadSceneIpl()
-    local ped = PlayerPedId()
-    FreezeEntityPosition(ped, false)
-    SetEntityInvincible(ped, false)
-    SetEntityCollision(ped, true, true)
-    setPlayerInvisible(ped, false)
-    NetworkSetEntityInvisibleToNetwork(ped, false)
-    ClearPedTasks(ped)
-    debug('v2 scene test: cleaned up')
-end, false)
-
--- ============================================================
--- Debug commands for coord harvesting (Fix A3)
--- Stand/position as desired in-game, run the command, copy printed
--- values and paste them into the corresponding Config field.
--- ============================================================
-
-RegisterCommand('lotusrp_spawn_v2_save_pos', function()
-    local ped = PlayerPedId()
-    local c = GetEntityCoords(ped)
-    local h = GetEntityHeading(ped)
-    print(('[lotusrp_spawn v2/save_pos] vector3(%.4f, %.4f, %.4f), heading %.2f'):format(c.x, c.y, c.z, h))
-    debug(('save_pos: coords = vector3(%.4f, %.4f, %.4f) heading = %.2f'):format(c.x, c.y, c.z, h))
-end, false)
-
-RegisterCommand('lotusrp_spawn_v2_save_cam', function()
-    if not v2Cam or not DoesCamExist(v2Cam) then
-        debug('save_cam: no active v2 camera')
-        return
-    end
-    local c = GetCamCoord(v2Cam)
-    local r = GetCamRot(v2Cam, 2)
-    local fov = GetCamFov(v2Cam)
-    print(('[lotusrp_spawn v2/save_cam] coords = vector3(%.4f, %.4f, %.4f), rot = vector3(%.4f, %.4f, %.4f), fov = %.2f'):format(
-        c.x, c.y, c.z, r.x, r.y, r.z, fov
-    ))
-    debug(('save_cam: coords = vector3(%.4f, %.4f, %.4f) rot = vector3(%.4f, %.4f, %.4f) fov = %.2f'):format(
-        c.x, c.y, c.z, r.x, r.y, r.z, fov
-    ))
-end, false)
-
--- Łapie aktualną pozycję/rotację/FOV kamery gameplayu — działa w noclip.
--- Celuj myszką w noclipie w miejsce, które ma być kadrem, odpal komendę,
--- wartości wejdą do konsoli (F8) i serverlogu. Do harvestowania waypointów
--- kamery bez uruchomionej sekwencji v2.
-RegisterCommand('lotusrp_spawn_v2_save_gameplaycam', function()
-    local c = GetGameplayCamCoord()
-    local r = GetGameplayCamRot(2)
-    local fov = GetGameplayCamFov()
-    local out = ('[lotusrp_spawn v2/save_gameplaycam] coords = vector3(%.4f, %.4f, %.4f), rot = vector3(%.4f, %.4f, %.4f), fov = %.2f'):format(
-        c.x, c.y, c.z, r.x, r.y, r.z, fov
-    )
-    print(out)
-    debug(out)
-end, false)
-
--- Teleport directly to current Config.Scene.apartmentOrigin without
--- running the full sequence — useful to verify the apartmentOrigin is
--- inside the loaded interior before tuning waypoints.
-RegisterCommand('lotusrp_spawn_v2_tp_to_origin', function()
-    if not iplLoaded then
-        if not loadSceneIpl() then return end
-    end
-    local p = Config.Scene.apartmentOrigin
-    streamSceneArea(p, 75.0, 5000)
-    SetEntityCoords(PlayerPedId(), p.x, p.y, p.z, false, false, false, false)
-    debug('v2: tp to apartmentOrigin')
-end, false)
-
--- Wypisuje aktualny interior ID gracza — pomocne gdy user wszedł do
--- apartamentu manualnie i nie wie jaki to jest (możemy dopasować IPL).
-RegisterCommand('lotusrp_spawn_v2_identify_interior', function()
-    local ped = PlayerPedId()
-    local c = GetEntityCoords(ped)
-    local interiorFromEntity = GetInteriorFromEntity(ped)
-    local interiorAtCoords = GetInteriorAtCoords(c.x, c.y, c.z)
-    local out = ('[lotusrp_spawn v2/identify_interior] coords = vector3(%.4f, %.4f, %.4f), heading %.2f, interiorFromEntity=%d, interiorAtCoords=%d'):format(
-        c.x, c.y, c.z, GetEntityHeading(ped), interiorFromEntity, interiorAtCoords
-    )
-    print(out)
-    debug(out)
-end, false)
 
 -- ============================================================
 -- v2 waypoint camera system (per 2026-04-23 spec §4)
