@@ -3,13 +3,14 @@ Config.RoutingBucket = Config.RoutingBucket or {
     offset = 1000,
     disableWorldPopulation = true,
 }
-Config.Debug = Config.Debug ~= false
+Config.Debug = false
 
 Config.Player = {
     invisible = true,
     noCollision = true,
     invincible = true,
     frozen = true,
+    offMapCoords = vector3(0.0, 0.0, -500.0),
 }
 
 Config.PreviewPed = {
@@ -22,8 +23,6 @@ Config.PreviewPed = {
 
     defaultModel = 'mp_m_freemode_01',
 }
-
-Config.Debug = true
 
 -- ============================================================
 -- v2 config (nowa scena — rework per 2026-04-23 spec)
@@ -48,32 +47,71 @@ Config.WorldState = {
 }
 
 -- Pozycja gracza — środkowy leżak na tarasie.
--- PROP_HUMAN_SEAT_SUNLOUNGER przywiązuje peda do najbliższego leżaka
--- plażowego — ped kładzie się automatycznie.
 Config.LoftPed = {
     coords = vector3(-1031.35, 656.00, 156.44),
     heading = 196.99,
-    scenario = 'PROP_HUMAN_SEAT_SUNLOUNGER',
+    scenario = 'WORLD_HUMAN_SUNBATHE_BACK',
     defaultModel = 'mp_m_freemode_01',
 }
 
--- Dodatkowe NPC na bocznych leżakach (obok gracza). Spawnowane przy
--- starcie sceny, kasowane w endV2SpawnSequence. Każdy wpis ma własny
--- model + coords + heading + scenariusz.
+-- Lounger props - lookup istniejącego leżaka w mapie + attach ped.
+-- model hash ustawiany po jednorazowym /lotus_lounger w grze (devtools).
+-- Gdy = 0 kod użyje fallback (spawn vanilla prop_beach_lounge_01).
+Config.Loungers = {
+    model = 0,
+    fallbackModel = 'prop_beach_lounge_01',
+    attachBone = 0,
+    attachOffset = vector3(0.0, 0.0, 0.3),
+    attachRotation = vector3(0.0, 0.0, 0.0),
+    searchRadius = 2.5,
+    streamRetryMs = 500,
+}
+
+-- Appearance presets dla NPC (mp_f_freemode_01 bikini).
+-- Component IDs: 0=face, 2=hair, 3=torso, 4=legs, 6=feet, 8=undershirt, 11=torso2
+Config.AppearancePresets = {
+    bikini_1 = {
+        components = {
+            [0]  = {drawable=0,  texture=0},
+            [2]  = {drawable=15, texture=0},
+            [3]  = {drawable=15, texture=0},
+            [4]  = {drawable=15, texture=0},
+            [6]  = {drawable=35, texture=0},
+            [8]  = {drawable=15, texture=0},
+            [11] = {drawable=15, texture=0},
+        },
+    },
+    bikini_2 = {
+        components = {
+            [0]  = {drawable=1,  texture=0},
+            [2]  = {drawable=20, texture=3},
+            [3]  = {drawable=14, texture=0},
+            [4]  = {drawable=14, texture=0},
+            [6]  = {drawable=34, texture=0},
+            [8]  = {drawable=15, texture=0},
+            [11] = {drawable=27, texture=0},
+        },
+    },
+}
+
+-- NPC na bocznych leżakach - zamiana stripperek na mp_f_freemode_01
+-- (zawsze-w-pamieci, brak streaming lag przy 200 graczach).
 Config.ExtraPeds = {
     {
         name = 'lewy_lezak',
-        model = 's_f_y_stripper_01',
+        model = 'mp_f_freemode_01',
         coords = vector3(-1032.64, 655.85, 156.44),
         heading = 208.30,
-        scenario = 'PROP_HUMAN_SEAT_SUNLOUNGER',
+        scenario = 'WORLD_HUMAN_SUNBATHE_BACK',
+        preset = 'bikini_1',
     },
     {
         name = 'prawy_lezak',
-        model = 's_f_y_stripper_02',
+        model = 'mp_f_freemode_01',
         coords = vector3(-1030.07, 655.75, 156.44),
         heading = 179.13,
-        scenario = 'PROP_HUMAN_SEAT_SUNLOUNGER',
+        scenario = 'WORLD_HUMAN_SUNBATHE_BACK',
+        preset = 'bikini_2',
     },
 }
 
@@ -130,3 +168,19 @@ Config.CinematicV2 = {
     fadeOutMs = 600,
     removeAtPhase = 'settle',  -- cinematic bars znikają w fazie Settle
 }
+
+-- Minimum czas w każdej fazie onboardingu (server-side gate, nie kick).
+-- Jeśli client ACK przyjdzie wcześniej, server ignoruje i czeka.
+Config.OnboardingTimings = {
+    splashMinMs = 3500,
+    sceneMinMs = 6500,
+}
+
+-- Flood detection: >N invalid events w oknie → kick jako anty-cheat.
+Config.OnboardingFlood = {
+    maxInvalidEventsPer5s = 10,
+}
+
+-- Pre-stream: jeden raz w startV2SpawnSequence, radius 60m.
+Config.Scene.preStreamRadius = 60.0
+Config.Scene.preStreamTimeoutMs = 5000
