@@ -75,4 +75,45 @@ RegisterCommand('lotus_scan', function()
     out('scan', ('done — found %d object(s) within %.1fm'):format(count, radius))
 end, false)
 
-print('[lotusrp_devtools] loaded — commands: /lotus_pos /lotus_cam /lotus_int /lotus_scan')
+-- Ray trace z gameplay cam → model hash obiektu pod celownikiem.
+-- Użyj żeby zidentyfikować dokładny model leżaka na tarasie (do wklejenia
+-- do Config.Loungers.model w lotusrp_spawn). Zasięg 50m.
+RegisterCommand('lotus_lounger', function()
+    local camCoord = GetGameplayCamCoord()
+    local camRot = GetGameplayCamRot(2)
+    local pitch = math.rad(camRot.x)
+    local yaw = math.rad(camRot.z)
+    local dx = -math.sin(yaw) * math.cos(pitch)
+    local dy = math.cos(yaw) * math.cos(pitch)
+    local dz = math.sin(pitch)
+    local endCoord = vector3(
+        camCoord.x + dx * 50.0,
+        camCoord.y + dy * 50.0,
+        camCoord.z + dz * 50.0
+    )
+
+    local ray = StartShapeTestRay(
+        camCoord.x, camCoord.y, camCoord.z,
+        endCoord.x, endCoord.y, endCoord.z,
+        16, 0, 0  -- flag 16 = objects
+    )
+    local _, hit, endPos, _, entity = GetShapeTestResult(ray)
+
+    if hit == 0 or entity == 0 then
+        out('lounger', 'nie trafiono zadnego obiektu (zasieg 50m)')
+        return
+    end
+
+    local model = GetEntityModel(entity)
+    local entityCoord = GetEntityCoords(entity)
+    local heading = GetEntityHeading(entity)
+    out('lounger', ('model=%d, coords=(%.4f, %.4f, %.4f), heading=%.2f'):format(
+        model, entityCoord.x, entityCoord.y, entityCoord.z, heading
+    ))
+    out('lounger', ('dist hit=%.2fm, net=%s'):format(
+        #(endPos - camCoord),
+        tostring(NetworkGetEntityIsNetworked(entity))
+    ))
+end, false)
+
+print('[lotusrp_devtools] loaded — commands: /lotus_pos /lotus_cam /lotus_int /lotus_scan /lotus_lounger')
