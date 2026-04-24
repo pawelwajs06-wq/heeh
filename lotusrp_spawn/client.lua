@@ -41,6 +41,103 @@ local function loadModelAsync(modelHash)
     return HasModelLoaded(modelHash) and modelHash or nil
 end
 
+-- Próbuje znaleźć istniejący leżak w mapie (GetClosestObjectOfType).
+-- Jeśli Config.Loungers.model = 0 (niezidentyfikowany) lub prop nie
+-- znaleziony po retry → fallback: spawn własny leżak (vanilla prop).
+-- Zwraca handle propa (existing lub freshly-spawned) lub nil.
+local spawnedLoungers = {}  -- tracking fallback spawnów do cleanup
+
+local function findOrCreateLounger(coords, heading)
+    local cfg = Config.Loungers
+    local hash = cfg.model
+
+    if hash ~= 0 then
+        -- Lookup istniejącego prop'a (jeśli user ustawił model)
+        local existing = GetClosestObjectOfType(
+            coords.x, coords.y, coords.z,
+            cfg.searchRadius, hash, false, false, false
+        )
+        if existing and existing ~= 0 then
+            debug('lounger: found existing prop handle=' .. existing)
+            return existing
+        end
+
+        -- Retry raz po streamRetryMs (streaming race)
+        Wait(cfg.streamRetryMs)
+        existing = GetClosestObjectOfType(
+            coords.x, coords.y, coords.z,
+            cfg.searchRadius, hash, false, false, false
+        )
+        if existing and existing ~= 0 then
+            debug('lounger: found after retry handle=' .. existing)
+            return existing
+        end
+        debug('lounger: WARN — not found after retry, falling back to spawn')
+    end
+
+    -- Fallback: spawn własny leżak
+    local fbHash = loadModelAsync(cfg.fallbackModel)
+    if not fbHash then
+        debug('lounger: FAIL — fallback model ' .. cfg.fallbackModel .. ' nie załadowany')
+        return nil
+    end
+
+    local obj = CreateObject(fbHash, coords.x, coords.y, coords.z, false, true, false)
+    SetEntityHeading(obj, heading)
+    PlaceObjectOnGroundProperly(obj)
+    FreezeEntityPosition(obj, true)
+    SetModelAsNoLongerNeeded(fbHash)
+    table.insert(spawnedLoungers, obj)
+    debug('lounger: spawned fallback handle=' .. obj)
+    return obj
+end
+
+local function destroySpawnedLoungers()
+    for _, obj in ipairs(spawnedLoungers) do
+        if DoesEntityExist(obj) then DeleteEntity(obj) end
+    end
+    spawnedLoungers = {}
+end
+
+-- Attach peda do propa leżaka. Ped ma pozycję startową na leżaku +
+-- offset.z (żeby wisiał delikatnie nad powierzchnią, a animacja sunbathe
+-- dociska do materaca). Po attach - scenariusz w miejscu (non-prop-seeking).
+local function attachPedToLounger(ped, lounger, scenario)
+    if not lounger or lounger == 0 then
+        -- Degraded: brak leżaka, scenariusz w miejscu
+        ClearPedTasks(ped)
+        Wait(50)
+        TaskStartScenarioInPlace(ped, scenario, 0, true)
+        return
+    end
+
+    local o = Config.Loungers.attachOffset
+    local r = Config.Loungers.attachRotation
+    AttachEntityToEntity(
+        ped, lounger, Config.Loungers.attachBone,
+        o.x, o.y, o.z,
+        r.x, r.y, r.z,
+        false, false, false, false, 2, true
+    )
+
+    ClearPedTasks(ped)
+    Wait(50)
+    TaskStartScenarioInPlace(ped, scenario, 0, true)
+end
+
+-- Aplikuje preset bikini z Config.AppearancePresets do peda.
+-- Używany dla NPC na bocznych leżakach.
+local function applyAppearancePreset(ped, presetName)
+    local preset = Config.AppearancePresets and Config.AppearancePresets[presetName]
+    if not preset or not preset.components then
+        debug('preset: brak presetu ' .. tostring(presetName))
+        return
+    end
+    for compId, data in pairs(preset.components) do
+        SetPedComponentVariation(ped, compId, data.drawable, data.texture, 0)
+    end
+end
+
 local function dressPedDefault(ped, gender)
     if gender == 1 then
         SetPedComponentVariation(ped, 0, 0, 0, 0)
