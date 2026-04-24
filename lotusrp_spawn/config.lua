@@ -58,8 +58,8 @@ Config.LoftPed = {
 -- model hash ustawiany po jednorazowym /lotus_lounger w grze (devtools).
 -- Gdy = 0 kod użyje fallback (spawn vanilla prop_beach_lounge_01).
 Config.Loungers = {
-    model = 0,
-    fallbackModel = 'prop_beach_lounge_01',
+    model = `prop_patio_lounger1`,
+    fallbackModel = 'prop_patio_lounger1',
     attachBone = 0,
     attachOffset = vector3(0.0, 0.0, 0.3),
     attachRotation = vector3(0.0, 0.0, 0.0),
@@ -115,39 +115,39 @@ Config.ExtraPeds = {
     },
 }
 
--- Waypointy kamery z poprawionym pitch — patrzenie W DÓŁ na leżaki.
--- rot.x (pitch) ujemny = w dół. Z kamery podniesione o 10-15m vs v1
--- żeby kompensować ostrzejszy pitch i trzymać taras w kadrze.
+-- Waypointy kamery — wartości dostarczone przez użytkownika (noclip + /lotus_cam)
+-- dla sceny tarasowej. Przeczytane z kordy.txt 2026-04-24.
+-- Pitch (rot.x) schodzi od -24° w wide shot do -54° w close-up nad leżakami.
 Config.CameraWaypoints = {
     {
         phase = 'intro_wide',
-        coords = vector3(-1106.35, 555.08, 205.0),
-        rot = vector3(-35.0, 0.0, 321.08),
-        fov = 55.0,
+        coords = vector3(-1162.5378, 547.8250, 230.7940),
+        rot = vector3(-23.7883, 0.0, -104.3395),
+        fov = 54.82,
         duration = 1800,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'approach',
-        coords = vector3(-1061.32, 606.16, 180.0),
-        rot = vector3(-28.0, 0.0, 325.72),
-        fov = 48.0,
+        coords = vector3(-1043.6577, 570.8030, 192.0508),
+        rot = vector3(-24.7001, 0.0, -43.4598),
+        fov = 52.19,
         duration = 2200,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'enter',
-        coords = vector3(-1031.47, 627.43, 165.0),
-        rot = vector3(-20.0, 0.0, 357.93),
-        fov = 44.0,
+        coords = vector3(-1034.2821, 639.7712, 168.4873),
+        rot = vector3(-58.0520, 0.0, -37.7554),
+        fov = 50.11,
         duration = 2000,
         easing_in = 1, easing_out = 1,
     },
     {
         phase = 'settle',
-        coords = vector3(-1030.84, 654.80, 159.5),
-        rot = vector3(-18.0, 0.0, 10.0),
-        fov = 36.0,
+        coords = vector3(-1033.1732, 648.6564, 164.5668),
+        rot = vector3(-54.4034, 0.0, -32.7125),
+        fov = 50.00,
         duration = 1200,
         easing_in = 1, easing_out = 1,
     },
