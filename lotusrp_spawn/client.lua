@@ -582,11 +582,13 @@ local extraPeds = {}
 local function destroyExtraPeds()
     for _, ped in ipairs(extraPeds) do
         if DoesEntityExist(ped) then
+            DetachEntity(ped, true, true)
             ClearPedTasks(ped)
             DeleteEntity(ped)
         end
     end
     extraPeds = {}
+    destroySpawnedLoungers()  -- sprzątnij fallback leżaki
     debug('v2: extra peds destroyed')
 end
 
@@ -603,6 +605,10 @@ local function spawnExtraPeds()
         if not modelHash then
             debug('v2: FAIL — could not load extra ped model ' .. tostring(spec.model))
         else
+            -- Znajdź (lub spawn fallback) leżak dla tego peda
+            local lounger = findOrCreateLounger(spec.coords, spec.heading)
+
+            -- Spawn peda w okolicy leżaka — attach zredefiniuje pozycję
             local c = spec.coords
             local ped = CreatePed(4, modelHash, c.x, c.y, c.z, spec.heading, false, true)
             if DoesEntityExist(ped) then
@@ -613,12 +619,16 @@ local function spawnExtraPeds()
                 SetPedConfigFlag(ped, 32, true)
                 SetEntityAsMissionEntity(ped, true, true)
 
-                ClearPedTasks(ped)
-                Wait(50)
-                TaskStartScenarioInPlace(ped, spec.scenario, 0, true)
+                if spec.preset then
+                    applyAppearancePreset(ped, spec.preset)
+                end
+
+                attachPedToLounger(ped, lounger, spec.scenario)
 
                 table.insert(extraPeds, ped)
-                debug(('v2: extra ped %s spawned (%s)'):format(spec.name or '?', spec.model))
+                debug(('v2: extra ped %s spawned (%s), attached=%s'):format(
+                    spec.name or '?', spec.model, tostring(lounger and lounger ~= 0)
+                ))
             end
             SetModelAsNoLongerNeeded(modelHash)
         end
