@@ -1,62 +1,78 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
-    <meta charset="UTF-8">
-    <title>LotusRP Character Select</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <title>LotusRP – Wybór Postaci</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="charselect" id="app">
-        <div class="charselect__vignette"></div>
-        <div class="charselect__glow"></div>
-        <div class="charselect__glow-bottom"></div>
 
-        <header class="charselect__header">
-            <div class="charselect__title-block">
-                <div class="charselect__icon-wrap">
-                    <svg class="charselect__icon" viewBox="0 0 24 24" fill="none">
-                        <path d="M12 2L9 9L2 10L7.5 14.5L6 22L12 18L18 22L16.5 14.5L22 10L15 9L12 2Z"
-                              stroke="#FF4058" stroke-width="2" stroke-linejoin="round" fill="rgba(255,64,88,0.15)"/>
-                    </svg>
-                </div>
-                <div class="charselect__title-text">
-                    <div class="charselect__kicker">LotusRP</div>
-                    <h1 class="charselect__title" id="title">WYB�R POSTACI</h1>
-                </div>
-            </div>
-        </header>
+  <div id="app">
 
-        <main class="charselect__main" id="main">
-            <section class="char-card char-card--filled" id="charCard">
-                <div class="char-card__name" id="charName">�</div>
+    <!-- ─── LEFT PANEL ─────────────────────────────── -->
+    <div class="panel">
+      <div class="panel__glow"></div>
 
-                <div class="char-card__details" id="charDetails"></div>
 
-                <div class="char-card__empty-hint" id="emptyHint">
-                    Kliknij <strong>Stw�rz nowa</strong> aby zaczac
-                </div>
-            </section>
-        </main>
+      <!-- Header -->
+      <div class="header">
+        <div class="header__badge">
+          <img src="assets/logo.svg" alt="LotusRP" style="width:90px;height:90px;object-fit:contain;filter:drop-shadow(0 0 14px rgba(255,64,88,0.55));">
+        </div>
+        <div class="header__meta">
+          <div class="header__title" id="titleEl">WYBÓR POSTACI</div>
+        </div>
+      </div>
 
-        <footer class="charselect__footer">
-            <div class="charselect__slots" id="slots"></div>
+      <!-- Slot selector -->
+      <div class="slots-row">
+        <div class="slots-eyebrow">SLOTY POSTACI</div>
+        <div class="slots" id="slots"></div>
+      </div>
 
-            <div class="charselect__actions" id="actions">
-                <button class="btn btn--green" id="btnSelect">
-                    <span>WYBIERZ POSTAC</span>
-                </button>
-                <button class="btn btn--red" id="btnCreate">
-                    <span>STW�RZ NOWA</span>
-                </button>
-            </div>
-        </footer>
+      <!-- Divider -->
+      <div class="divider"></div>
 
-        <div class="toast" id="toast"></div>
+      <!-- Character content -->
+      <div class="char-section" id="charSection">
+        <!-- filled by script.js -->
+      </div>
+
+      <!-- Divider -->
+      <div class="divider"></div>
+
+      <!-- Action buttons -->
+      <div class="actions">
+        <button class="btn btn--primary" id="btnSelect" disabled>
+          <span id="lblSelect">PRZEJDŹ DALEJ</span>
+          <!-- arrow right -->
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.5"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14M12 5l7 7-7 7"/>
+          </svg>
+        </button>
+        <button class="btn btn--ghost" id="btnCreate">
+          <!-- plus icon -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="2.5"
+               stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/>
+          </svg>
+          <span id="lblCreate">STWÓRZ NOWĄ</span>
+        </button>
+      </div>
+
     </div>
+    <!-- end .panel -->
 
-    <script src="script.js"></script>
+  </div><!-- end #app -->
+
+  <div class="toast" id="toast"></div>
+
+  <script src="script.js"></script>
 </body>
 </html>
