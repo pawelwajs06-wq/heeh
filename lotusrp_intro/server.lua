@@ -160,3 +160,29 @@ AddEventHandler('onResourceStop', function(resourceName)
         clientState = {}
     end
 end)
+
+-- =====================================================================
+-- Routing bucket isolation per-player
+-- =====================================================================
+
+-- Setup gdy gracz dołącza (ale po sesji session start)
+AddEventHandler('playerJoining', function()
+    local src = source
+    -- Defer setup do momentu gdy klient jest gotowy do otrzymywania eventów
+    SetTimeout(2000, function()
+        if not isValidSource(src) then return end
+        local bucket = Config.RoutingBucket.offset + src
+        SetPlayerRoutingBucket(src, bucket)
+        SetRoutingBucketEntityLockdownMode(bucket, 'inactive')  -- klient może spawnować lokalne entity
+        SetRoutingBucketPopulationEnabled(bucket, false)         -- brak NPC/ruchu w buckecie
+        debug('routing bucket set: src=' .. src .. ' bucket=' .. bucket)
+    end)
+end)
+
+-- Reset bucket gdy charselect potwierdzony (przed real spawnem)
+RegisterNetEvent('lotusrp:intro:requestBucketReset', function()
+    local src = source
+    if not isValidSource(src) then return end
+    SetPlayerRoutingBucket(src, 0)
+    debug('routing bucket reset to 0 for src=' .. src)
+end)

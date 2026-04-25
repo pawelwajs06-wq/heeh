@@ -129,7 +129,11 @@ RegisterNetEvent('lotusrp:charselect:confirmedAck', function(slot)
     Wait(Config.Camera.fadeOutMs)
     LotusIntro.Camera.destroyAll()
     LotusIntro.Scene.teardownScene()
-    -- Hand off do real spawn
+
+    -- Reset routing bucket przed real spawnem
+    TriggerServerEvent('lotusrp:intro:requestBucketReset')
+    Wait(100)  -- daj serwerowi chwilę na propagation
+
     TriggerEvent('lotusrp:spawn:start', slot)
 end)
 
