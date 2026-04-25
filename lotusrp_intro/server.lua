@@ -58,8 +58,105 @@ AddEventHandler('playerDropped', function()
     fetchedSessions[src] = nil
 end)
 
+-- =====================================================================
+-- Per-client state for anti-cheat gates
+-- =====================================================================
+local clientState = {}  -- [src] = { splashFinishedAt, introFinishedAt, lastConfirmAt, invalidEventsWindow }
+
+local function getOrInitState(src)
+    if not clientState[src] then
+        clientState[src] = {
+            splashFinishedAt = 0,
+            introFinishedAt = 0,
+            lastConfirmAt = 0,
+            invalidEventsWindow = {},
+        }
+    end
+    return clientState[src]
+end
+
+local function recordInvalidEvent(src, reason)
+    local state = getOrInitState(src)
+    local now = GetGameTimer()
+    table.insert(state.invalidEventsWindow, now)
+
+    -- Trim events older than 5s
+    local cutoff = now - 5000
+    local fresh = {}
+    for _, ts in ipairs(state.invalidEventsWindow) do
+        if ts >= cutoff then table.insert(fresh, ts) end
+    end
+    state.invalidEventsWindow = fresh
+
+    debug('INVALID(' .. tostring(reason) .. ') src=' .. src .. ' count=' .. #fresh)
+
+    if #fresh > Config.AntiFlood.maxInvalidEventsPer5s then
+        DropPlayer(src, 'lotusrp:antiflood — too many invalid events')
+    end
+end
+
+-- Klient sygnalizuje splash:finished (timestamp source dla intro min-time gate)
+RegisterNetEvent('lotusrp:intro:splashAck', function()
+    local src = source
+    if not isValidSource(src) then return end
+    local state = getOrInitState(src)
+    state.splashFinishedAt = GetGameTimer()
+    debug('splashAck src=' .. src)
+end)
+
+-- Klient sygnalizuje intro:finished (musi być >= introMinMs po splashAck, chyba że skipped)
+RegisterNetEvent('lotusrp:intro:finishedAck', function(skipped)
+    local src = source
+    if not isValidSource(src) then return end
+    local state = getOrInitState(src)
+    local now = GetGameTimer()
+    local elapsed = now - state.splashFinishedAt
+
+    local minMs = skipped and Config.Onboarding.introMinMsWithSkip or Config.Onboarding.introMinMs
+    if elapsed < minMs then
+        recordInvalidEvent(src, 'introFinishedAck too early (' .. elapsed .. 'ms < ' .. minMs .. ')')
+        return
+    end
+
+    state.introFinishedAt = now
+    debug('introFinishedAck OK src=' .. src .. ' elapsed=' .. elapsed .. 'ms skipped=' .. tostring(skipped))
+end)
+
+-- Charselect confirm — rate limited
+RegisterNetEvent('lotusrp:charselect:confirmed', function(slot)
+    local src = source
+    if not isValidSource(src) then return end
+    local state = getOrInitState(src)
+    local now = GetGameTimer()
+
+    if state.introFinishedAt == 0 then
+        recordInvalidEvent(src, 'confirm before intro finished')
+        return
+    end
+
+    if now - state.lastConfirmAt < Config.AntiFlood.confirmRateLimitMs then
+        recordInvalidEvent(src, 'confirm rate limit (' .. (now - state.lastConfirmAt) .. 'ms)')
+        return
+    end
+    state.lastConfirmAt = now
+
+    if type(slot) ~= 'number' or slot < 1 or slot > 5 then
+        recordInvalidEvent(src, 'invalid slot=' .. tostring(slot))
+        return
+    end
+
+    debug('confirm OK src=' .. src .. ' slot=' .. slot)
+    TriggerClientEvent('lotusrp:charselect:confirmedAck', src, slot)
+end)
+
+AddEventHandler('playerDropped', function()
+    local src = source
+    clientState[src] = nil
+end)
+
 AddEventHandler('onResourceStop', function(resourceName)
     if resourceName == GetCurrentResourceName() then
         fetchedSessions = {}
+        clientState = {}
     end
 end)
