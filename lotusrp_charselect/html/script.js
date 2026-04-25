@@ -199,6 +199,17 @@ window.addEventListener('message', e => {
     btnSelect.disabled = !state.characters[state.activeSlot];
     btnCreate.disabled = false;
   }
+  else if (d.action === 'previewSwapMask') {
+    const mask = document.getElementById('preview-swap-mask');
+    if (!mask) return;
+    const dur = d.durationMs || 150;
+    // Fade in over half duration, then fade out
+    mask.style.transitionDuration = (dur / 2) + 'ms';
+    mask.classList.add('fade-in');
+    setTimeout(() => {
+      mask.classList.remove('fade-in');
+    }, dur / 2);
+  }
 });
 
 // ─── Dev preview ───────────────────────────────────────────

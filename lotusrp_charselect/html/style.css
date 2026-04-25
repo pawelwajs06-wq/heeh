@@ -394,3 +394,19 @@ html, body {
 #app.is-visible .panel {
   animation: slideInLeftFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
+
+/* ─── Cross-gender preview swap mask (lotusrp_intro) ─────────────── */
+/* Krótkie zaczernienie ekranu maskujące M↔F respawn peda. */
+#preview-swap-mask {
+    position: fixed;
+    inset: 0;
+    background: black;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity linear;
+    z-index: 99999;
+}
+
+#preview-swap-mask.fade-in {
+    opacity: 1;
+}
