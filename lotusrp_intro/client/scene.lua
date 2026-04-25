@@ -282,3 +282,91 @@ function LotusIntro.Scene.stopWorldPopulationDisableLoop()
     worldPopThread = nil
     debug('world pop disable loop stopped')
 end
+
+-- =====================================================================
+-- Pre-streaming scene area (eliminates texture flicker)
+-- =====================================================================
+function LotusIntro.Scene.preStreamSceneArea()
+    local p = Config.PlayerPed.coords
+    NewLoadSceneStartSphere(p.x, p.y, p.z, Config.Streaming.preStreamRadius, 0)
+    local deadline = GetGameTimer() + Config.Streaming.preStreamTimeoutMs
+    while not IsNewLoadSceneLoaded() and GetGameTimer() < deadline do
+        Wait(0)
+    end
+    NewLoadSceneStop()
+    if IsNewLoadSceneLoaded() then
+        debug('pre-stream OK')
+    else
+        debug('pre-stream TIMEOUT — degraded')
+    end
+end
+
+-- =====================================================================
+-- Real player ped — hide off-map during cutscene, restore after
+-- =====================================================================
+function LotusIntro.Scene.hideRealPlayerPed()
+    if realPlayerHidden then return end
+    realPlayerHidden = true
+
+    local realPed = PlayerPedId()
+    local off = Config.RealPlayer.offMapCoords
+    SetEntityCoords(realPed, off.x, off.y, off.z, false, false, false, false)
+    SetEntityVisible(realPed, false, false)
+    SetEntityAlpha(realPed, 0, false)
+    FreezeEntityPosition(realPed, true)
+    SetEntityInvincible(realPed, true)
+    SetEntityCollision(realPed, false, false)
+    SetPlayerInvincible(PlayerId(), true)
+    debug('real player hidden + offmap')
+end
+
+function LotusIntro.Scene.restoreRealPlayerPed()
+    if not realPlayerHidden then return end
+    realPlayerHidden = false
+
+    local realPed = PlayerPedId()
+    SetEntityVisible(realPed, true, false)
+    SetEntityAlpha(realPed, 255, false)
+    ResetEntityAlpha(realPed)
+    FreezeEntityPosition(realPed, false)
+    SetEntityCollision(realPed, true, true)
+    SetEntityInvincible(realPed, false)
+    SetPlayerInvincible(PlayerId(), false)
+    debug('real player restored')
+end
+
+-- =====================================================================
+-- Full scene teardown (called by main.lua on charselect confirm or onResourceStop)
+-- =====================================================================
+function LotusIntro.Scene.teardownScene()
+    debug('teardownScene START')
+
+    -- Stop world pop loop
+    LotusIntro.Scene.stopWorldPopulationDisableLoop()
+
+    -- Delete spawned entities (kolejność: cop → ped → heli żeby cop nie szukał aim target)
+    if entities.swatCop and DoesEntityExist(entities.swatCop) then
+        ClearPedTasks(entities.swatCop)
+        DeleteEntity(entities.swatCop)
+    end
+    entities.swatCop = nil
+
+    if entities.playerPed and DoesEntityExist(entities.playerPed) then
+        ClearPedTasks(entities.playerPed)
+        DeleteEntity(entities.playerPed)
+    end
+    entities.playerPed = nil
+
+    if entities.helicopter and DoesEntityExist(entities.helicopter) then
+        DeleteEntity(entities.helicopter)
+    end
+    entities.helicopter = nil
+
+    -- Clear world overrides
+    LotusIntro.Scene.clearWorldState()
+
+    -- Restore real player
+    LotusIntro.Scene.restoreRealPlayerPed()
+
+    debug('teardownScene DONE')
+end
