@@ -132,3 +132,65 @@ RegisterNetEvent('lotusrp:charselect:confirmedAck', function(slot)
     -- Hand off do real spawn
     TriggerEvent('lotusrp:spawn:start', slot)
 end)
+
+-- =====================================================================
+-- Eksporty publiczne
+-- =====================================================================
+
+exports('GetPreviewPed', function()
+    local entities = LotusIntro.Scene.getEntitiesAll()
+    return entities.playerPed
+end)
+
+exports('GetSceneCamera', function()
+    return LotusIntro.Camera.getSceneCamera()
+end)
+
+exports('UpdatePreviewPedAppearance', function(skinData, gender)
+    return LotusIntro.Appearance.updatePreviewPed(skinData, gender)
+end)
+
+exports('TeardownScene', function()
+    LotusIntro.Camera.destroyAll()
+    LotusIntro.Scene.teardownScene()
+end)
+
+exports('WaitForIntroFinished', function()
+    while not introFinished do Wait(100) end
+    return true
+end)
+
+exports('IsIntroFinished', function()
+    return introFinished
+end)
+
+-- =====================================================================
+-- Safety net — resource stop = full teardown
+-- =====================================================================
+
+AddEventHandler('onResourceStop', function(resourceName)
+    if resourceName ~= GetCurrentResourceName() then return end
+    debug('onResourceStop: emergency teardown')
+    LotusIntro.Camera.destroyAll()
+    LotusIntro.Scene.teardownScene()
+end)
+
+-- Debug exports (tylko jeśli Config.Debug = true)
+if Config.Debug then
+    RegisterCommand('lotus_intro_test', function()
+        TriggerEvent('lotusrp:splash:finished')
+    end, false)
+
+    RegisterCommand('lotus_intro_teardown', function()
+        LotusIntro.Camera.destroyAll()
+        LotusIntro.Scene.teardownScene()
+        introFinished = false
+        introInProgress = false
+    end, false)
+
+    RegisterCommand('lotus_intro_status', function()
+        print('introFinished=' .. tostring(introFinished) ..
+              ' introInProgress=' .. tostring(introInProgress) ..
+              ' skipAvailable=' .. tostring(isSkipAvailable()))
+    end, false)
+end
