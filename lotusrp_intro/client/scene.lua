@@ -65,3 +65,100 @@ end
 function LotusIntro.Scene.setPlayerPed(ped)
     entities.playerPed = ped
 end
+
+-- =====================================================================
+-- Apply skin helpers (qbx_core skin format)
+-- =====================================================================
+-- skinData może mieć: components[i] = {drawable, texture}, headOverlays[i] = {value, opacity}, headBlend = {...}
+function LotusIntro.Scene.applyComponents(ped, skinData)
+    if not skinData or not skinData.components then return end
+    for compId, data in pairs(skinData.components) do
+        local id = tonumber(compId)
+        if id then
+            SetPedComponentVariation(ped, id, data.drawable or 0, data.texture or 0, 0)
+        end
+    end
+end
+
+function LotusIntro.Scene.applyHeadOverlay(ped, skinData)
+    if not skinData or not skinData.headOverlays then return end
+    for overlayId, data in pairs(skinData.headOverlays) do
+        local id = tonumber(overlayId)
+        if id then
+            SetPedHeadOverlay(ped, id, data.value or 0, data.opacity or 1.0)
+            if data.color then
+                SetPedHeadOverlayColor(ped, id, data.colorType or 1, data.color, data.secondColor or 0)
+            end
+        end
+    end
+end
+
+function LotusIntro.Scene.applyHeadBlend(ped, skinData)
+    if not skinData or not skinData.headBlend then return end
+    local b = skinData.headBlend
+    SetPedHeadBlendData(
+        ped,
+        b.shapeFirst or 0, b.shapeSecond or 0, b.shapeThird or 0,
+        b.skinFirst or 0, b.skinSecond or 0, b.skinThird or 0,
+        b.shapeMix or 0.5, b.skinMix or 0.5, b.thirdMix or 0.0,
+        false
+    )
+end
+
+-- Default fallback dla nowych graczy bez postaci
+function LotusIntro.Scene.applyDefaultSkin(ped, gender)
+    -- Minimal sensible default — biała koszulka, jeansy
+    SetPedComponentVariation(ped, 0, 0, 0, 0)   -- face
+    SetPedComponentVariation(ped, 2, 0, 0, 0)   -- hair
+    SetPedComponentVariation(ped, 3, 0, 0, 0)   -- torso
+    SetPedComponentVariation(ped, 4, 0, 0, 0)   -- legs
+    SetPedComponentVariation(ped, 6, 0, 0, 0)   -- shoes
+    SetPedComponentVariation(ped, 8, 15, 0, 0)  -- undershirt
+    SetPedComponentVariation(ped, 11, 15, 0, 0) -- torso2
+end
+
+-- =====================================================================
+-- Spawn player preview ped at crane edge
+-- =====================================================================
+function LotusIntro.Scene.spawnPlayerPed(skinData, gender)
+    local modelName = (gender == 1) and 'mp_f_freemode_01' or 'mp_m_freemode_01'
+    local hash = LotusIntro.Scene.loadModelAsync(modelName)
+    if not hash then
+        debug('spawnPlayerPed FAIL: model load failed')
+        return nil
+    end
+
+    local pos = Config.PlayerPed.coords
+    local ped = CreatePed(4, hash, pos.x, pos.y, pos.z - 1.0, Config.PlayerPed.heading, false, true)
+    if not DoesEntityExist(ped) then
+        debug('spawnPlayerPed FAIL: CreatePed returned invalid')
+        return nil
+    end
+
+    SetEntityInvincible(ped, true)
+    SetEntityCollision(ped, false, false)
+    SetPedCanRagdoll(ped, false)
+    SetBlockingOfNonTemporaryEvents(ped, true)
+    SetEntityAsMissionEntity(ped, true, true)
+    SetPedFleeAttributes(ped, 0, false)
+    SetPedConfigFlag(ped, 32, true) -- ped używa pełnych anim sets
+
+    -- Apply skin albo fallback
+    if skinData then
+        LotusIntro.Scene.applyHeadBlend(ped, skinData)
+        LotusIntro.Scene.applyComponents(ped, skinData)
+        LotusIntro.Scene.applyHeadOverlay(ped, skinData)
+    else
+        LotusIntro.Scene.applyDefaultSkin(ped, gender or 0)
+    end
+
+    -- Scenariusz "siedzenie z nogami w dół"
+    Wait(100)
+    ClearPedTasks(ped)
+    Wait(100)
+    TaskStartScenarioInPlace(ped, Config.PlayerPed.scenario, 0, true)
+
+    LotusIntro.Scene.setPlayerPed(ped)
+    debug('player ped spawned: handle=' .. ped .. ' model=' .. modelName)
+    return ped
+end
