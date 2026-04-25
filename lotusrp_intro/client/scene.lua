@@ -233,3 +233,52 @@ function LotusIntro.Scene.spawnHelicopter()
     debug('helicopter spawned: handle=' .. heli)
     return heli
 end
+
+-- =====================================================================
+-- World state: time, weather, wind override
+-- =====================================================================
+function LotusIntro.Scene.setupWorldState()
+    NetworkOverrideClockTime(Config.WorldState.timeH, Config.WorldState.timeM, 0)
+    SetWeatherTypeNowPersist(Config.WorldState.weather)
+    SetWeatherTypePersist(Config.WorldState.weather)
+    SetWeatherTypeNow(Config.WorldState.weather)
+    ClearOverrideWeather()
+    SetWeatherTypePersist(Config.WorldState.weather)  -- redundant safety
+    SetWind(0.0)
+    SetWindSpeed(0.0)
+    SetWindDirection(0.0)
+    debug('world state set: time=' .. Config.WorldState.timeH .. ':00 weather=' .. Config.WorldState.weather)
+end
+
+function LotusIntro.Scene.clearWorldState()
+    NetworkClearClockTimeOverride()
+    ClearWeatherTypePersist()
+    ClearOverrideWeather()
+    debug('world state cleared')
+end
+
+-- =====================================================================
+-- World population disable loop (per-frame multiplier zero)
+-- =====================================================================
+function LotusIntro.Scene.startWorldPopulationDisableLoop()
+    if worldPopActive then return end
+    worldPopActive = true
+
+    worldPopThread = CreateThread(function()
+        while worldPopActive do
+            SetPedDensityMultiplierThisFrame(0.0)
+            SetVehicleDensityMultiplierThisFrame(0.0)
+            SetRandomVehicleDensityMultiplierThisFrame(0.0)
+            SetParkedVehicleDensityMultiplierThisFrame(0.0)
+            SetScenarioPedDensityMultiplierThisFrame(0.0, 0.0)
+            Wait(0)
+        end
+    end)
+    debug('world pop disable loop started')
+end
+
+function LotusIntro.Scene.stopWorldPopulationDisableLoop()
+    worldPopActive = false
+    worldPopThread = nil
+    debug('world pop disable loop stopped')
+end
