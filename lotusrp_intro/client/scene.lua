@@ -162,3 +162,74 @@ function LotusIntro.Scene.spawnPlayerPed(skinData, gender)
     debug('player ped spawned: handle=' .. ped .. ' model=' .. modelName)
     return ped
 end
+
+-- =====================================================================
+-- Spawn SWAT cop with weapon + aim at player ped
+-- =====================================================================
+function LotusIntro.Scene.spawnSwatCop(playerPed)
+    local hash = LotusIntro.Scene.loadModelAsync(Config.SwatCop.model)
+    if not hash then
+        debug('spawnSwatCop FAIL: model load failed (' .. Config.SwatCop.model .. ')')
+        return nil
+    end
+
+    local pos = Config.SwatCop.coords
+    local cop = CreatePed(4, hash, pos.x, pos.y, pos.z - 1.0, Config.SwatCop.heading, false, true)
+    if not DoesEntityExist(cop) then
+        debug('spawnSwatCop FAIL: CreatePed returned invalid')
+        return nil
+    end
+
+    SetEntityInvincible(cop, true)
+    SetPedCanRagdoll(cop, false)
+    SetBlockingOfNonTemporaryEvents(cop, true)
+    SetEntityAsMissionEntity(cop, true, true)
+    SetPedAccuracy(cop, 100)
+
+    -- Daj broń
+    GiveWeaponToPed(cop, GetHashKey(Config.SwatCop.weapon), 250, false, true)
+
+    -- Aim na peda gracza
+    if playerPed and DoesEntityExist(playerPed) then
+        TaskAimGunAtEntity(cop, playerPed, -1, false)
+    end
+
+    entities.swatCop = cop
+    debug('SWAT cop spawned: handle=' .. cop)
+    return cop
+end
+
+-- =====================================================================
+-- Spawn police helicopter (hovering, searchlight, siren)
+-- =====================================================================
+function LotusIntro.Scene.spawnHelicopter()
+    local hash = LotusIntro.Scene.loadModelAsync(Config.Helicopter.model)
+    if not hash then
+        debug('spawnHelicopter FAIL: ' .. Config.Helicopter.model .. ' load failed — DEGRADED scene without heli')
+        return nil
+    end
+
+    local pos = Config.Helicopter.coords
+    local heli = CreateVehicle(hash, pos.x, pos.y, pos.z, Config.Helicopter.heading, false, true)
+    if not DoesEntityExist(heli) then
+        debug('spawnHelicopter FAIL: CreateVehicle returned invalid')
+        return nil
+    end
+
+    SetVehicleEngineOn(heli, true, true, false)
+    SetHeliBladesFullSpeed(heli)
+    FreezeEntityPosition(heli, true)
+    SetEntityInvincible(heli, true)
+    SetEntityAsMissionEntity(heli, true, true)
+
+    if Config.Helicopter.searchlight then
+        SetVehicleSearchlight(heli, true, true)
+    end
+    if Config.Helicopter.siren then
+        SetVehicleSiren(heli, true)
+    end
+
+    entities.helicopter = heli
+    debug('helicopter spawned: handle=' .. heli)
+    return heli
+end
