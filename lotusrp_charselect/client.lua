@@ -8,6 +8,11 @@ local camHeading = 0.0
 local currentZoom = 3.5
 local targetZoom = 3.5
 
+-- Preview cam focus — set from intro's ped position when available
+-- (orbit around crane ped instead of static studio coords)
+local focusCoords = nil
+local focusHeading = nil
+
 local function debug(msg)
     if Config.Debug then
         print('[lotusrp_charselect] ' .. tostring(msg))
@@ -15,7 +20,7 @@ local function debug(msg)
 end
 
 local function computeCamPosition(heading, zoom)
-    local focus = Config.Studio.pedCoords
+    local focus = focusCoords or Config.Studio.pedCoords
     local rad = math.rad(heading)
     local camX = focus.x + math.sin(rad) * zoom
     local camY = focus.y + math.cos(rad) * zoom
@@ -24,7 +29,7 @@ local function computeCamPosition(heading, zoom)
 end
 
 local function computeLookAt()
-    local focus = Config.Studio.pedCoords
+    local focus = focusCoords or Config.Studio.pedCoords
     return focus.x, focus.y, focus.z + Config.Studio.camLookHeightOffset
 end
 
@@ -42,7 +47,7 @@ local function createPreviewCameraWithInterpolation(fromCam)
     currentZoom = Config.Studio.camDistance
     targetZoom = currentZoom
     -- TUTAJ JEST ZMIANA: Usuniete dodawanie 180 stopni do kata poczatkowego, wiec kamera bedzie od przodu.
-    camHeading = Config.Studio.pedHeading + Config.Studio.camBackAngleOffset
+    camHeading = (focusHeading or Config.Studio.pedHeading) + Config.Studio.camBackAngleOffset
 
     local targetCamX, targetCamY, targetCamZ = computeCamPosition(camHeading, currentZoom)
     local lookX, lookY, lookZ = computeLookAt()
@@ -129,11 +134,11 @@ local function updatePreviewForSlot(slotIndex)
     currentSlot = slotIndex
     local char = currentCharacters[slotIndex + 1]
 
-    if GetResourceState('lotusrp_spawn') == 'started' then
+    if GetResourceState('lotusrp_intro') == 'started' then
         if char then
-            exports.lotusrp_spawn:UpdatePreviewPedAppearance(char.skin, char.gender or 0)
+            exports.lotusrp_intro:UpdatePreviewPedAppearance(char.skin, char.gender or 0)
         else
-            exports.lotusrp_spawn:UpdatePreviewPedAppearance(nil, 0)
+            exports.lotusrp_intro:UpdatePreviewPedAppearance(nil, 0)
         end
     end
 end
@@ -142,17 +147,30 @@ local function startPreview()
     if previewActive then return end
     previewActive = true
 
-    debug('Starting preview (taking over from spawn)...')
+    debug('Starting preview (taking over from intro)...')
 
-    local spawnCam = nil
-    if GetResourceState('lotusrp_spawn') == 'started' then
-        spawnCam = exports.lotusrp_spawn:GetCinematicCamera()
-        exports.lotusrp_spawn:HandOffCamera()
-        exports.lotusrp_spawn:HideCinematicBars()
-        debug('Took control from lotusrp_spawn')
+    local introCam = nil
+    local introPed = nil
+    if GetResourceState('lotusrp_intro') == 'started' then
+        introCam = exports.lotusrp_intro:GetSceneCamera()
+        introPed = exports.lotusrp_intro:GetPreviewPed()
+        debug('Took control from lotusrp_intro')
     end
 
-    createPreviewCameraWithInterpolation(spawnCam)
+    -- Set orbit focus to intro's preview ped position (crane edge)
+    -- Fallback to Config.Studio.pedCoords if intro not running (manual test mode)
+    if introPed and DoesEntityExist(introPed) then
+        local pedC = GetEntityCoords(introPed)
+        focusCoords = vector3(pedC.x, pedC.y, pedC.z)
+        focusHeading = GetEntityHeading(introPed)
+        debug('Orbit focus set to intro ped: ' .. focusCoords.x .. ', ' .. focusCoords.y .. ', ' .. focusCoords.z)
+    else
+        focusCoords = nil
+        focusHeading = nil
+        debug('No intro ped found, falling back to Config.Studio coords')
+    end
+
+    createPreviewCameraWithInterpolation(introCam)
 
     CreateThread(function()
         Wait(Config.Studio.transitionMs + 200)
@@ -198,6 +216,8 @@ local function stopPreview()
     Wait(50)
 
     destroyPreviewCam()
+    focusCoords = nil
+    focusHeading = nil
     debug('Preview stopped')
 end
 
@@ -254,10 +274,10 @@ RegisterNetEvent('lotusrp:charselect:receiveList', function(characters)
 end)
 
 RegisterNetEvent('lotusrp:charselect:selected', function()
-    debug('Character selected - ending spawn sequence')
+    debug('Character selected - tearing down intro scene')
     closeUI()
-    if GetResourceState('lotusrp_spawn') == 'started' then
-        exports.lotusrp_spawn:EndSpawnSequence()
+    if GetResourceState('lotusrp_intro') == 'started' then
+        exports.lotusrp_intro:TeardownScene()
     end
 end)
 
@@ -298,8 +318,8 @@ RegisterNetEvent('lotusrp:charselect:createReady', function()
     end
 end)
 
-AddEventHandler('lotusrp:spawn:ready', function()
-    debug('Spawn ready - opening UI')
+AddEventHandler('lotusrp:intro:finished', function()
+    debug('Intro finished - opening UI')
     Wait(300)
     openUI()
 end)
@@ -341,12 +361,12 @@ RegisterCommand('lotusrp_charselect_debug', function()
     debug('previewActive=' .. tostring(previewActive))
     debug('previewCam=' .. tostring(previewCam))
     debug('camHeading=' .. camHeading .. ' zoom=' .. currentZoom)
-    local ped = exports.lotusrp_spawn and exports.lotusrp_spawn:GetPreviewPed()
+    local ped = exports.lotusrp_intro and exports.lotusrp_intro:GetPreviewPed()
     if ped and DoesEntityExist(ped) then
         local c = GetEntityCoords(ped)
         debug('Preview ped at: ' .. c.x .. ', ' .. c.y .. ', ' .. c.z)
     else
-        debug('No preview ped from spawn')
+        debug('No preview ped from intro')
     end
 end, false)
 

@@ -8,7 +8,7 @@ version '2.0.0'
 dependencies {
     'lotusrp_shared',
     'lotusrp_splash',
-    'lotusrp_spawn',
+    'lotusrp_intro',
     'qbx_core',
     'oxmysql',
 }
