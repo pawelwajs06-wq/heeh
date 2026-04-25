@@ -55,6 +55,10 @@ Config.Streaming = {
 
 Config.RealPlayer = {
     offMapCoords = vector3(0.0, 0.0, -500.0),
+    invisible = true,
+    frozen = true,
+    invincible = true,
+    noCollision = true,
 }
 
 Config.Skip = {
@@ -72,5 +76,4 @@ Config.Onboarding = {
 Config.AntiFlood = {
     maxInvalidEventsPer5s = 10,
     confirmRateLimitMs = 2000,
-    fetchCharactersMaxPerSession = 1,
 }
