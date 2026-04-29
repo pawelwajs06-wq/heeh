@@ -249,7 +249,7 @@
             { id: 'beard',         label: 'Zarost',                 icon: '🧔', uxType: 'arrows_opacity',        overlay: 'beard', genderOnly: 'male' },
             { id: 'beardColor',    label: 'Zarost — kolor',         icon: '🎨', uxType: 'color_grid', palette: 'hair', overlayColor: 'beard', genderOnly: 'male' },
             { id: 'eyeColor',      label: 'Oczy — kolor',           icon: '👁️', uxType: 'color_grid', palette: 'eye', eyeColor: true },
-            { id: 'makeup',        label: 'Makijaż',                icon: '💄', uxType: 'arrows_opacity_color', overlay: 'makeup',   palette: 'makeup', genderOnly: 'female' },
+            { id: 'makeup',        label: 'Makijaż',                icon: '💄', uxType: 'arrows_opacity_color', overlay: 'makeUp',   palette: 'makeup', genderOnly: 'female' },
             { id: 'blush',         label: 'Róż',                    icon: '💄', uxType: 'arrows_opacity_color', overlay: 'blush',    palette: 'makeup', genderOnly: 'female' },
             { id: 'lipstick',      label: 'Szminka',                icon: '💋', uxType: 'arrows_color',         overlay: 'lipstick', palette: 'makeup', genderOnly: 'female' },
         ],
@@ -412,8 +412,20 @@
         if (cat.id === 'headShape') return s.headBlend?.shapeFirst ?? 0;
         if (cat.overlay)            return s.headOverlays?.[cat.overlay]?.style ?? 0;
         if (cat.hairField)          return s.hair?.[cat.hairField] ?? 0;
-        if (cat.kind === 'component') return s.components?.[String(cat.slot)]?.[0] ?? 0;
-        if (cat.kind === 'prop')      return s.props?.[String(cat.slot)]?.[0] ?? -1;
+        if (cat.kind === 'component') {
+            const comps = s.components || [];
+            for (let i = 0; i < comps.length; i++) {
+                if (comps[i].component_id === cat.slot) return comps[i].drawable ?? 0;
+            }
+            return 0;
+        }
+        if (cat.kind === 'prop') {
+            const props = s.props || [];
+            for (let i = 0; i < props.length; i++) {
+                if (props[i].prop_id === cat.slot) return props[i].drawable ?? -1;
+            }
+            return -1;
+        }
         return 0;
     }
 
@@ -436,8 +448,30 @@
         if (cat.id === 'headShape') { s.headBlend = s.headBlend || {}; s.headBlend.shapeFirst = val; }
         else if (cat.overlay)       { s.headOverlays = s.headOverlays || {}; s.headOverlays[cat.overlay] = s.headOverlays[cat.overlay] || {}; s.headOverlays[cat.overlay].style = val; }
         else if (cat.hairField)     { s.hair = s.hair || {}; s.hair[cat.hairField] = val; }
-        else if (cat.kind === 'component') { s.components = s.components || {}; s.components[String(cat.slot)] = [val, 0]; }
-        else if (cat.kind === 'prop')      { s.props = s.props || {}; s.props[String(cat.slot)] = [val, 0]; }
+        else if (cat.kind === 'component') {
+            s.components = s.components || [];
+            let found = false;
+            for (let i = 0; i < s.components.length; i++) {
+                if (s.components[i].component_id === cat.slot) {
+                    s.components[i].drawable = val;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) s.components.push({ component_id: cat.slot, drawable: val, texture: 0 });
+        }
+        else if (cat.kind === 'prop') {
+            s.props = s.props || [];
+            let found = false;
+            for (let i = 0; i < s.props.length; i++) {
+                if (s.props[i].prop_id === cat.slot) {
+                    s.props[i].drawable = val;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) s.props.push({ prop_id: cat.slot, drawable: val, texture: 0 });
+        }
     }
 
     function buildColorGrid(cat) {
@@ -485,9 +519,14 @@
                     skinState.toggled[t.slot] = null;
                 } else {
                     // Hide
-                    const cur = (t.kind === 'component')
-                        ? (skinState.currentState.components?.[String(t.ref)]?.[0] ?? 0)
-                        : (skinState.currentState.props?.[String(t.ref)]?.[0] ?? -1);
+                    let cur = (t.kind === 'component') ? 0 : -1;
+                    const arr = (t.kind === 'component')
+                        ? (skinState.currentState.components || [])
+                        : (skinState.currentState.props || []);
+                    const idField = (t.kind === 'component') ? 'component_id' : 'prop_id';
+                    for (let i = 0; i < arr.length; i++) {
+                        if (arr[i][idField] === t.ref) { cur = arr[i].drawable ?? cur; break; }
+                    }
                     skinState.toggled[t.slot] = cur;
                     if (t.kind === 'component') nui('setComponent', { slot: t.ref, drawable: 0, texture: 0 });
                     if (t.kind === 'prop')      nui('setProp',      { propId: t.ref, drawable: -1, texture: 0 });

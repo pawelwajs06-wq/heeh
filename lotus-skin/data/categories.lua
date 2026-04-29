@@ -62,7 +62,7 @@ LotusSkinCategories = {
           uxType = 'color_grid', illenium = 'eyeColor', palette = 'eye' },
 
         { id = 'makeup',       label = 'Makijaż',         icon = 'fa-palette',
-          uxType = 'arrows_opacity_color', illenium = 'headOverlays.makeup',
+          uxType = 'arrows_opacity_color', illenium = 'headOverlays.makeUp',
           palette = 'makeup', gender = 'female' },
         { id = 'blush',        label = 'Róż',             icon = 'fa-palette',
           uxType = 'arrows_opacity_color', illenium = 'headOverlays.blush',
