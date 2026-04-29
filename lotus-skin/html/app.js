@@ -363,10 +363,38 @@
         }
     }
 
+    // illenium FACE_FEATURES names — order MUST match illenium-appearance/game/constants.lua
+    // and skin.lua's FACE_FEATURE_NAMES table. Used by buildSlider to look up the
+    // current value from the dict illenium returns.
+    const FACE_FEATURE_NAMES = [
+        'noseWidth',
+        'nosePeakHigh',
+        'nosePeakSize',
+        'noseBoneHigh',
+        'nosePeakLowering',
+        'noseBoneTwist',
+        'eyeBrownHigh',
+        'eyeBrownForward',
+        'cheeksBoneHigh',
+        'cheeksBoneWidth',
+        'cheeksWidth',
+        'eyesOpening',
+        'lipsThickness',
+        'jawBoneWidth',
+        'jawBoneBackSize',
+        'chinBoneLowering',
+        'chinBoneLenght',  // typo preserved — that's how illenium spells it
+        'chinBoneSize',
+        'chinHole',
+        'neckThickness',
+    ];
+
     function buildSlider(idx) {
         const wrap = document.createElement('div');
         wrap.className = 'skin-slider-row';
-        const cur = (skinState.currentState.faceFeatures || [])[idx + 1] || 0;
+        const featName = FACE_FEATURE_NAMES[idx];
+        const features = skinState.currentState.faceFeatures || {};
+        const cur = (featName && typeof features[featName] === 'number') ? features[featName] : 0;
         wrap.innerHTML = `
             <label class="skin-slider-row__label">
                 <span>Cecha #${idx}</span>
@@ -378,9 +406,14 @@
         const valEl = wrap.querySelector('.skin-slider-row__val');
         let timer = null;
         input.addEventListener('input', () => {
-            valEl.textContent = parseFloat(input.value).toFixed(2);
+            const v = parseFloat(input.value);
+            valEl.textContent = v.toFixed(2);
+            if (featName) {
+                skinState.currentState.faceFeatures = features;
+                features[featName] = v;
+            }
             if (timer) clearTimeout(timer);
-            timer = setTimeout(() => nui('setFaceFeature', { index: idx, value: parseFloat(input.value) }), 100);
+            timer = setTimeout(() => nui('setFaceFeature', { index: idx, value: v }), 100);
         });
         return wrap;
     }
@@ -492,9 +525,21 @@
             const colorRgb = Array.isArray(rgb) ? rgb : [80, 80, 80];
             sw.style.background = `rgb(${colorRgb[0]}, ${colorRgb[1]}, ${colorRgb[2]})`;
             sw.onclick = () => {
-                if (cat.eyeColor) nui('setEyeColor', { color: i });
-                else if (cat.overlayColor) nui('setHeadOverlay', { type: cat.overlayColor, color: i });
-                else if (cat.hairField)    nui('setHair', { [cat.hairField]: i });
+                const s = skinState.currentState;
+                if (cat.eyeColor) {
+                    s.eyeColor = i;
+                    nui('setEyeColor', { color: i });
+                } else if (cat.overlayColor) {
+                    // illenium expects 'makeUp' (camelCase). headOverlays may not exist yet.
+                    s.headOverlays = s.headOverlays || {};
+                    s.headOverlays[cat.overlayColor] = s.headOverlays[cat.overlayColor] || { style: 0, opacity: 0, color: 0 };
+                    s.headOverlays[cat.overlayColor].color = i;
+                    nui('setHeadOverlay', { type: cat.overlayColor, color: i });
+                } else if (cat.hairField) {
+                    s.hair = s.hair || { style: 0, color: 0, highlight: 0, texture: 0 };
+                    s.hair[cat.hairField] = i;
+                    nui('setHair', { [cat.hairField]: i });
+                }
                 renderTab();
             };
             grid.appendChild(sw);
