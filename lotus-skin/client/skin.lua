@@ -80,7 +80,9 @@ local function buildInitialPayload(gender)
     }
 end
 
-local function OpenSkinCreator(gender)
+-- Global so main.lua's identity flow can call it directly. Also exposed
+-- as a resource export for cross-resource use.
+function OpenSkinCreator(gender)
     if active then return false end
     if not illeniumAvailable() then
         lib.notify({ type = 'error', description = 'Brak illenium-appearance — skontaktuj się z adminem.' })
