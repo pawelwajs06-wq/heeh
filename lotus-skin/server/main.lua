@@ -39,7 +39,22 @@ end)
 -- §7.6: portable migration — works on standard MySQL too (no IF NOT EXISTS
 -- on ADD COLUMN in MySQL 5.7/8.0). Hardcoded constants — no SQL injection.
 -- =====================================================================
+local function tableExists(tbl)
+    local n = MySQL.scalar.await([[
+        SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES
+         WHERE table_schema = DATABASE()
+           AND table_name   = ?
+    ]], { tbl })
+    return (tonumber(n) or 0) > 0
+end
+
 local function ensureColumn(tbl, col, definition)
+    -- Defensive: if the parent table doesn't exist yet, skip silently.
+    -- (e.g. fresh DB without `wardrobe` — created later by ensureTable below.)
+    if not tableExists(tbl) then
+        print(('[lotus-skin] migration: skipped %s.%s (table missing)'):format(tbl, col))
+        return
+    end
     local exists = MySQL.scalar.await([[
         SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
          WHERE table_schema = DATABASE()
@@ -68,6 +83,19 @@ end
 AddEventHandler('onResourceStart', function(res)
     if res ~= cache.resource then return end
     print('[lotus-skin] resource starting — running migrations…')
+
+    -- Wardrobe table is owned by lotus-skin. Create with full schema if missing
+    -- so the ensureColumn calls below have something to ALTER. Idempotent.
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `wardrobe` (
+            `id`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            `citizenid`  VARCHAR(50)  NULL,
+            `label`      VARCHAR(64)  NOT NULL,
+            `skin`       LONGTEXT     NOT NULL,
+            PRIMARY KEY (`id`),
+            KEY `idx_wardrobe_citizenid` (`citizenid`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ]])
 
     ensureColumn('wardrobe', 'citizenid',   '`citizenid`   VARCHAR(50) NULL')
     ensureColumn('players',  'tattoos',     '`tattoos`     LONGTEXT NULL')
