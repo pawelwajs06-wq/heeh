@@ -82,38 +82,66 @@ RegisterNUICallback('SelectSpawn', function(data, cb)
     identityState.spawnDone = true
     cb({ ok = true })
 
-    TriggerEvent('lotusrp:client:doSpawn', data.locationId)
-    -- Tell charselect that identity flow is complete
+    -- Bucket reset MUST happen before doSpawn — otherwise the player teleports
+    -- while still in the isolated intro bucket and the world (collisions,
+    -- ipls, props) isn't streamed there → falling through the map.
+    -- Server fires identityFlowComplete handler which calls SetPlayerRoutingBucket(src, 0).
     TriggerServerEvent('lotusrp:server:identityFlowComplete')
+    Wait(250)  -- give the server a tick to process and the client to receive bucket change
+
+    TriggerEvent('lotusrp:client:doSpawn', data.locationId)
 end)
 
 -- =====================================================================
--- Spawn execution
+-- Spawn execution — full pattern: fade out, reset entity flags from intro,
+-- request collision + scene load, teleport, wait for ground, fade in.
+-- Without this the player falls through the map because the world isn't
+-- streamed yet at the new coords.
 -- =====================================================================
 AddEventHandler('lotusrp:client:doSpawn', function(locationId)
-    local loc = Config.SpawnLocations[locationId]
-
     if locationId == 'last' then
         TriggerEvent('qb-spawn:client:setupSpawns', 'lastLocation')
         return
     end
 
-    if loc and loc.coords then
-        local c = loc.coords
-        SetEntityCoords(cache.ped, c.x, c.y, c.z, false, false, false, false)
-        SetEntityHeading(cache.ped, c.w or 0.0)
-        DoScreenFadeIn(500)
-        lib.notify({ type = 'success', description = locale('spawn.respawned', loc.label or locationId) })
-    else
-        -- Fallback
-        local fb = Config.SpawnLocations.mission_row
-        if fb and fb.coords then
-            local c = fb.coords
-            SetEntityCoords(cache.ped, c.x, c.y, c.z, false, false, false, false)
-            SetEntityHeading(cache.ped, c.w or 0.0)
-            DoScreenFadeIn(500)
-        end
+    local loc    = Config.SpawnLocations[locationId]
+    local target = (loc and loc.coords) or (Config.SpawnLocations.mission_row and Config.SpawnLocations.mission_row.coords)
+    if not target then return end
+
+    DoScreenFadeOut(500)
+    while not IsScreenFadedOut() do Wait(0) end
+
+    local ped = cache.ped
+
+    -- Clear leftover state from intro flow / skin creator preview
+    FreezeEntityPosition(ped, false)
+    SetEntityInvincible(ped, false)
+    SetEntityVisible(ped, true, false)
+    SetEntityCollision(ped, true, true)
+    SetPlayerControl(PlayerId(), true, 0)
+
+    -- Pre-stream the area so collisions are loaded before teleport
+    RequestCollisionAtCoord(target.x, target.y, target.z)
+    NewLoadSceneStart(target.x, target.y, target.z, 0.0, 0.0, 0.0, 50.0, 0)
+
+    SetEntityCoords(ped, target.x, target.y, target.z, false, false, false, true)
+    SetEntityHeading(ped, target.w or 0.0)
+
+    -- Wait up to 5s for collision to load around the player
+    local deadline = GetGameTimer() + 5000
+    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do
+        Wait(50)
     end
+    NewLoadSceneStop()
+
+    -- Place on ground (defensive — if the configured z is slightly off)
+    local ground, gz = GetGroundZFor_3dCoord(target.x, target.y, target.z + 5.0, false)
+    if ground then
+        SetEntityCoords(ped, target.x, target.y, gz, false, false, false, true)
+    end
+
+    DoScreenFadeIn(500)
+    lib.notify({ type = 'success', description = locale('spawn.respawned', (loc and loc.label) or locationId) })
 end)
 
 -- =====================================================================
