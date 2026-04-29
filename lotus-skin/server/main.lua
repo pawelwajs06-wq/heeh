@@ -348,6 +348,30 @@ lib.callback.register('lotusrp:server:buyTattoo', function(src, collection, valu
 end)
 
 -- =====================================================================
+-- Skin finalized — gracz kliknął "Zatwierdź postać" w kreatorze.
+-- Ustawia marker `skin_finalized_at` żeby przy reconnect nie odpalić
+-- skin step ponownie. Audyt przez lib.logger.
+-- =====================================================================
+RegisterNetEvent('lotusrp:server:skinFinalized', function()
+    local src = source
+    if not checkCooldown(src, 'skinFinalize', 1000) then return end
+
+    local player = getPlayer(src)
+    if not player then return end
+
+    local cid = player.PlayerData.citizenid
+    local now = os.time()
+
+    MySQL.update.await(
+        'UPDATE players SET skin_finalized_at = ? WHERE citizenid = ?',
+        { now, cid }
+    )
+
+    lib.logger(src, 'lotusrp_skin_finalized', 'skin creator completed', 'cid:' .. cid)
+    print(('[lotus-skin] skinFinalized src=%s cid=%s'):format(src, cid))
+end)
+
+-- =====================================================================
 -- Load tattoos on spawn (§9.4 lifecycle hook)
 -- qbx_core fires QBCore:Server:OnPlayerLoaded (with the "On" prefix);
 -- the prior `QBCore:Server:PlayerLoaded` never fires.
