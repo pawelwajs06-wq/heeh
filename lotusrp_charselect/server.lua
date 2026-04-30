@@ -293,6 +293,20 @@ RegisterNetEvent('lotusrp:server:identityFlowComplete', function()
     lib.logger(src, 'lotusrp_charselect_identity_complete', '')
 end)
 
+-- Callback variant — client awaits this so it gets synchronous confirmation
+-- that the bucket has been reset before teleporting. Without awaiting, the
+-- client teleports while still in the isolated intro bucket and falls through
+-- the map because the new bucket's world isn't streamed yet.
+lib.callback.register('lotusrp:server:awaitIdentityFlowComplete', function(src)
+    if not exports.qbx_core:GetPlayer(src) then return false end
+
+    SetPlayerRoutingBucket(src, 0)
+
+    debug('Identity flow complete (callback) for src=' .. src .. ' — routing bucket reset to 0')
+    lib.logger(src, 'lotusrp_charselect_identity_complete', '')
+    return true
+end)
+
 -- =====================================================================
 -- Cleanup on drop
 -- =====================================================================

@@ -82,21 +82,25 @@ RegisterNUICallback('SelectSpawn', function(data, cb)
     identityState.spawnDone = true
     cb({ ok = true })
 
-    -- Bucket reset MUST happen before doSpawn — otherwise the player teleports
-    -- while still in the isolated intro bucket and the world (collisions,
-    -- ipls, props) isn't streamed there → falling through the map.
-    -- Server fires identityFlowComplete handler which calls SetPlayerRoutingBucket(src, 0).
-    TriggerServerEvent('lotusrp:server:identityFlowComplete')
-    Wait(250)  -- give the server a tick to process and the client to receive bucket change
+    -- Synchronous bucket reset: server moves us to bucket 0 and confirms.
+    -- Without this, doSpawn teleports while still in the isolated intro
+    -- bucket → world isn't streamed → falling through map.
+    local ok = lib.callback.await('lotusrp:server:awaitIdentityFlowComplete', false)
+    if not ok then
+        print('[lotus-skin] WARN: identity flow callback failed; spawning anyway')
+    end
+
+    -- Brief grace period for FiveM to start streaming the new bucket's world
+    Wait(500)
 
     TriggerEvent('lotusrp:client:doSpawn', data.locationId)
 end)
 
 -- =====================================================================
--- Spawn execution — full pattern: fade out, reset entity flags from intro,
--- request collision + scene load, teleport, wait for ground, fade in.
--- Without this the player falls through the map because the world isn't
--- streamed yet at the new coords.
+-- Spawn execution — delegate to FiveM's built-in spawnmanager resource
+-- (qbx_core uses this same pattern in client/character.lua). It handles
+-- collision loading, ground placement, and screen fading internally —
+-- much more robust than rolling our own.
 -- =====================================================================
 AddEventHandler('lotusrp:client:doSpawn', function(locationId)
     if locationId == 'last' then
@@ -105,43 +109,57 @@ AddEventHandler('lotusrp:client:doSpawn', function(locationId)
     end
 
     local loc    = Config.SpawnLocations[locationId]
-    local target = (loc and loc.coords) or (Config.SpawnLocations.mission_row and Config.SpawnLocations.mission_row.coords)
-    if not target then return end
+    local target = (loc and loc.coords)
+                or (Config.SpawnLocations.mission_row and Config.SpawnLocations.mission_row.coords)
+    if not target then
+        print('[lotus-skin] doSpawn: no target coords for locationId=' .. tostring(locationId))
+        return
+    end
 
     DoScreenFadeOut(500)
     while not IsScreenFadedOut() do Wait(0) end
 
+    -- Reset leftover state from intro flow / skin creator preview
     local ped = cache.ped
-
-    -- Clear leftover state from intro flow / skin creator preview
     FreezeEntityPosition(ped, false)
     SetEntityInvincible(ped, false)
     SetEntityVisible(ped, true, false)
     SetEntityCollision(ped, true, true)
     SetPlayerControl(PlayerId(), true, 0)
 
-    -- Pre-stream the area so collisions are loaded before teleport
-    RequestCollisionAtCoord(target.x, target.y, target.z)
-    NewLoadSceneStart(target.x, target.y, target.z, 0.0, 0.0, 0.0, 50.0, 0)
+    -- spawnmanager handles streaming + ground placement reliably.
+    -- Wrapped in pcall in case the resource isn't started (rare but possible).
+    local ok = pcall(function()
+        exports.spawnmanager:spawnPlayer({
+            x       = target.x,
+            y       = target.y,
+            z       = target.z,
+            heading = target.w or 0.0,
+        })
+    end)
 
-    SetEntityCoords(ped, target.x, target.y, target.z, false, false, false, true)
-    SetEntityHeading(ped, target.w or 0.0)
-
-    -- Wait up to 5s for collision to load around the player
-    local deadline = GetGameTimer() + 5000
-    while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do
-        Wait(50)
+    if not ok then
+        -- Fallback: manual teleport (less reliable but better than nothing)
+        print('[lotus-skin] doSpawn: spawnmanager unavailable, using manual fallback')
+        RequestCollisionAtCoord(target.x, target.y, target.z)
+        NewLoadSceneStart(target.x, target.y, target.z, 0.0, 0.0, 0.0, 50.0, 0)
+        SetEntityCoords(ped, target.x, target.y, target.z, false, false, false, true)
+        SetEntityHeading(ped, target.w or 0.0)
+        local deadline = GetGameTimer() + 5000
+        while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do
+            Wait(0)
+        end
+        NewLoadSceneStop()
+        DoScreenFadeIn(500)
     end
-    NewLoadSceneStop()
 
-    -- Place on ground (defensive — if the configured z is slightly off)
-    local ground, gz = GetGroundZFor_3dCoord(target.x, target.y, target.z + 5.0, false)
-    if ground then
-        SetEntityCoords(ped, target.x, target.y, gz, false, false, false, true)
-    end
+    -- Notify resources that depend on player-loaded signals (qbx_core, etc.)
+    TriggerEvent('QBCore:Client:OnPlayerLoaded')
 
-    DoScreenFadeIn(500)
-    lib.notify({ type = 'success', description = locale('spawn.respawned', (loc and loc.label) or locationId) })
+    lib.notify({
+        type        = 'success',
+        description = locale('spawn.respawned', (loc and loc.label) or locationId),
+    })
 end)
 
 -- =====================================================================
