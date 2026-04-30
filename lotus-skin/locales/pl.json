@@ -1,0 +1,25 @@
+{
+    "identity": {
+        "role_selected":  "Wybrano ścieżkę: %s",
+        "invalid_data":   "Wypełnij poprawnie wszystkie pola.",
+        "no_outfits":     "Nie masz jeszcze zapisanych strojów.",
+        "outfit_saved":   "Zapisano strój: %s.",
+        "outfit_deleted": "Strój usunięty.",
+        "no_money":       "Brakuje %s do zakupu."
+    },
+    "errors": {
+        "invalid_role":   "Nieprawidłowa ścieżka."
+    },
+    "spawn": {
+        "respawned":      "Respawn: %s."
+    },
+    "skin": {
+        "title":          "Tworzenie postaci",
+        "save":           "ZATWIERDŹ POSTAĆ",
+        "tab_appearance": "WYGLĄD POSTACI",
+        "tab_clothing":   "UBIÓR",
+        "no_illenium":    "Brak illenium-appearance — skontaktuj się z adminem.",
+        "save_failed":    "Zapis nie powiódł się. Spróbuj ponownie.",
+        "saved_ok":       "Postać zapisana pomyślnie."
+    }
+}

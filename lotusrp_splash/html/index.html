@@ -1,37 +1,283 @@
 <!DOCTYPE html>
 <html lang="pl">
 <head>
-    <meta charset="UTF-8">
-    <title>LotusRP Splash</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<title>LotusRP Splash</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;800;900&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;user-select:none;}
+html,body{width:100vw;height:100vh;overflow:hidden;background:transparent;font-family:'Poppins',sans-serif;}
+
+.splash{
+  position:fixed;inset:0;
+  background:#11070B;
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;
+  transition:opacity 0.4s ease,visibility 0.4s ease;
+  z-index:99999;pointer-events:none;
+  overflow:hidden;
+}
+.splash.is-visible{opacity:1;visibility:visible;}
+.splash.is-hiding{opacity:0;transition:opacity 0.9s ease,visibility 0.9s ease;}
+
+.splash__bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 65% 55% at 50% 50%, rgba(80,18,28,0.60) 0%, transparent 70%),
+    radial-gradient(ellipse 100% 50% at 15% 100%, rgba(255,64,88,0.07) 0%, transparent 55%),
+    radial-gradient(ellipse 100% 50% at 85% 0%,   rgba(255,64,88,0.06) 0%, transparent 55%);
+  pointer-events:none;
+}
+
+.splash__scanlines{
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,
+    rgba(0,0,0,0.025) 0px,rgba(0,0,0,0.025) 1px,
+    transparent 1px,transparent 3px);
+  pointer-events:none;z-index:1;
+}
+
+.splash__glow-left,.splash__glow-right{
+  position:absolute;width:900px;height:700px;
+  background:#FF4058;filter:blur(200px);
+  opacity:0;border-radius:50%;pointer-events:none;
+  transition:opacity 1.4s ease;
+}
+.splash__glow-left{left:-350px;top:-200px;}
+.splash__glow-right{right:-350px;bottom:-200px;transition-delay:0.4s;}
+.splash.is-visible .splash__glow-left,
+.splash.is-visible .splash__glow-right{opacity:0.28;}
+
+.splash__inner{
+  position:relative;
+  display:flex;flex-direction:column;
+  align-items:center;gap:26px;z-index:10;
+}
+
+/* LOGO — brak osobnego glow diva, tylko drop-shadow na samym obrazku */
+.splash__logo-wrap{
+  position:relative;
+  width:230px;height:230px;
+  opacity:0;transform:scale(0.75) translateY(18px);
+  transition:opacity 0.9s cubic-bezier(0.2,0.8,0.2,1),
+             transform 0.9s cubic-bezier(0.2,0.8,0.2,1);
+  /* brak background, brak border */
+  background:transparent;
+}
+.splash__logo-wrap.is-showing{opacity:1;transform:scale(1) translateY(0);}
+
+.splash__logo{
+  width:100%;height:100%;
+  object-fit:contain;
+  display:block;
+  background:transparent;
+  /* drop-shadow sladuje ksztalt pixeli, nie prostokat kontenera */
+  filter:
+    drop-shadow(0 0 30px rgba(255,64,88,0.70))
+    drop-shadow(0 0 70px rgba(255,64,88,0.35))
+    drop-shadow(0 0 120px rgba(255,64,88,0.15));
+  animation:logoPulse 3s ease-in-out infinite;
+}
+
+@keyframes logoPulse{
+  0%,100%{ filter:
+    drop-shadow(0 0 25px rgba(255,64,88,0.60))
+    drop-shadow(0 0 60px rgba(255,64,88,0.28))
+    drop-shadow(0 0 110px rgba(255,64,88,0.12)); }
+  50%{ filter:
+    drop-shadow(0 0 40px rgba(255,64,88,0.85))
+    drop-shadow(0 0 90px rgba(255,64,88,0.45))
+    drop-shadow(0 0 150px rgba(255,64,88,0.20)); }
+}
+
+/* SEPARATOR */
+.splash__sep{
+  width:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,64,88,0.7),transparent);
+  opacity:0;
+  transition:width 0.7s cubic-bezier(0.4,0,0.2,1) 0.05s, opacity 0.4s ease 0.05s;
+}
+.splash__sep.is-showing{width:240px;opacity:1;}
+
+/* TEXT */
+.splash__text-wrap{
+  display:flex;flex-direction:column;
+  align-items:center;gap:6px;
+  opacity:0;transform:translateY(20px);
+  transition:opacity 0.8s ease, transform 0.8s cubic-bezier(0.2,0.8,0.2,1);
+}
+.splash__text-wrap.is-showing{opacity:1;transform:translateY(0);}
+
+.splash__welcome{
+  font-weight:400;font-size:14px;
+  letter-spacing:8px;
+  color:rgba(255,255,255,0.50);
+  text-transform:uppercase;text-align:center;
+}
+
+.splash__server{
+  position:relative;
+  font-weight:900;font-size:90px;
+  letter-spacing:4px;line-height:1;
+  text-transform:uppercase;
+}
+.splash__server-shadow{
+  position:absolute;inset:0;
+  color:#FF4058;filter:blur(24px);opacity:0.85;z-index:1;
+  display:block;font-weight:900;
+}
+.splash__server-main{
+  position:relative;z-index:2;
+  display:flex;
+  background:linear-gradient(170deg,#FFFFFF 30%,#FFBBC8 100%);
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+
+/* litera - wejscie */
+.splash__letter{
+  display:inline-block;
+  opacity:0;
+  transform:translateY(32px) scale(0.8);
+  transition:opacity 0.45s ease, transform 0.45s cubic-bezier(0.2,0.9,0.3,1);
+  background:inherit;
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+.splash__letter.in{
+  opacity:1;
+  transform:translateY(0) scale(1);
+}
+
+/* float po wejsciu */
+@keyframes floatLetter{
+  0%,100%{ transform:translateY(0px); }
+  50%{     transform:translateY(-7px); }
+}
+.splash__letter.floating{
+  animation:floatLetter 2.2s ease-in-out infinite;
+}
+</style>
 </head>
 <body>
-    <div class="debug-marker" id="debugMarker">NUI OK</div>
+<div class="splash" id="splash">
+  <div class="splash__bg"></div>
+  <div class="splash__scanlines"></div>
+  <div class="splash__glow-left"></div>
+  <div class="splash__glow-right"></div>
 
-    <div class="splash" id="splash">
-        <div class="splash__glow-left"></div>
-        <div class="splash__glow-right"></div>
-
-        <div class="splash__inner">
-            <div class="splash__logo-wrap" id="logoWrap">
-                <img class="splash__logo" src="assets/logo.gif" alt="LotusRP" id="logoImg">
-                <div class="splash__logo-shadow"></div>
-            </div>
-
-            <div class="splash__text-wrap" id="textWrap">
-                <div class="splash__welcome" id="welcomeText">WITAJ NA</div>
-                <div class="splash__server" id="serverText">
-                    <span class="splash__server-shadow" id="serverShadow">LOTUSRP</span>
-                    <span class="splash__server-main" id="serverMain">LOTUSRP</span>
-                </div>
-            </div>
-        </div>
+  <div class="splash__inner">
+    <!-- BRAK splash__logo-glow diva — tylko sam img z drop-shadow -->
+    <div class="splash__logo-wrap" id="logoWrap">
+      <img class="splash__logo" src="assets/logo.gif" alt="LotusRP" id="logoImg">
     </div>
 
-    <script src="config.js"></script>
-    <script src="script.js"></script>
+    <div class="splash__sep" id="sep"></div>
+
+    <div class="splash__text-wrap" id="textWrap">
+      <div class="splash__welcome" id="welcomeText">WITAJ NA</div>
+      <div class="splash__server">
+        <span class="splash__server-shadow" id="serverShadow">LOTUSRP</span>
+        <span class="splash__server-main" id="serverMain"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const splash       = document.getElementById('splash');
+const logoWrap     = document.getElementById('logoWrap');
+const textWrap     = document.getElementById('textWrap');
+const sep          = document.getElementById('sep');
+const welcomeText  = document.getElementById('welcomeText');
+const serverMain   = document.getElementById('serverMain');
+const serverShadow = document.getElementById('serverShadow');
+
+let activeTimers = [];
+function clearTimers(){ activeTimers.forEach(t => clearTimeout(t)); activeTimers = []; }
+
+function buildLetters(text){
+  serverMain.innerHTML = '';
+  serverShadow.textContent = text;
+  [...text].forEach(ch => {
+    const s = document.createElement('span');
+    s.className = 'splash__letter';
+    s.textContent = ch === ' ' ? ' ' : ch;
+    serverMain.appendChild(s);
+  });
+}
+
+function animateLetters(startDelay){
+  const letters = [...serverMain.querySelectorAll('.splash__letter')];
+  letters.forEach((l, i) => {
+    activeTimers.push(setTimeout(() => l.classList.add('in'),
+      startDelay + i * 65));
+    activeTimers.push(setTimeout(() => {
+      l.classList.add('floating');
+      l.style.animationDelay = (i * 0.18).toFixed(2) + 's';
+    }, startDelay + i * 65 + 480));
+  });
+}
+
+function show(config){
+  const cfg = config || window.LotusRPSplashDefaults || {
+    WelcomeText:'WITAJ NA', ServerName:'LOTUSRP',
+    Timing:{blackFadeIn:400,logoAppear:600,textAppear:1200,hold:2200,fadeOut:800}
+  };
+  const t = cfg.Timing;
+
+  welcomeText.textContent = cfg.WelcomeText;
+  buildLetters(cfg.ServerName);
+
+  clearTimers();
+  splash.classList.remove('is-hiding');
+  logoWrap.classList.remove('is-showing');
+  textWrap.classList.remove('is-showing');
+  sep.classList.remove('is-showing');
+
+  requestAnimationFrame(() => splash.classList.add('is-visible'));
+
+  activeTimers.push(setTimeout(() =>
+    logoWrap.classList.add('is-showing'),
+    t.blackFadeIn + t.logoAppear * 0.15));
+
+  const textStart = t.blackFadeIn + t.logoAppear + t.textAppear * 0.15;
+  activeTimers.push(setTimeout(() =>
+    sep.classList.add('is-showing'), textStart - 120));
+  activeTimers.push(setTimeout(() => {
+    textWrap.classList.add('is-showing');
+    animateLetters(160);
+  }, textStart));
+}
+
+function hide(){
+  clearTimers();
+  splash.classList.remove('is-visible');
+  splash.classList.add('is-hiding');
+  setTimeout(() => {
+    splash.classList.remove('is-hiding');
+    logoWrap.classList.remove('is-showing');
+    textWrap.classList.remove('is-showing');
+    sep.classList.remove('is-showing');
+    serverMain.querySelectorAll('.splash__letter').forEach(l => {
+      l.classList.remove('in','floating');
+      l.style.animationDelay = '';
+    });
+  }, 900);
+}
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || !d.action) return;
+  if (d.action === 'show') show(d.config);
+  else if (d.action === 'hide') hide();
+});
+
+if (window.location.protocol === 'file:' || window.location.hostname === 'localhost'){
+  setTimeout(() => show(), 400);
+}
+</script>
 </body>
 </html>

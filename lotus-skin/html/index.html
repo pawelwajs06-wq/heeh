@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<!--
+  CSP for FiveM NUI:
+  - script-src 'unsafe-inline' for the onclick="..." handlers in this file
+  - style-src 'unsafe-inline' for inline `style="..."` and dynamically
+    set inline styles (e.g. shake animation in app.js)
+  - connect-src https://lotus-skin so fetch('https://lotus-skin/SelectRole')
+    in app.js can reach the FiveM NUI callback endpoint. CSP doesn't treat
+    that URL as 'self' even though it's the NUI's own resource — the page
+    origin is internal (nui://) but fetches go via the public host.
+  - https://cfx-nui-* covers RedM/alt FXServer NUI hosts.
+  Safe under NUI sandbox: no user-supplied innerHTML, no eval.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://lotus-skin https://cfx-nui-lotus-skin;">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>LotusRP</title>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: ROLE SELECT
+═════════════════════════════════════════════ -->
+<div class="ls-screen" id="screen-role">
+  <div class="ls-glow" style="top:-15%;left:-8%"></div>
+  <div class="ls-glow ls-glow--dim" style="bottom:-15%;right:-8%"></div>
+  <div class="ls-scanlines"></div>
+  <div class="ls-center" style="max-width:880px">
+    <h1 class="ls-title">KIM CHCESZ BYĆ?</h1>
+    <p class="ls-sub">Wybierz swoją ścieżkę na serwerze LotusRP</p>
+    <div class="role-grid" id="role-grid">
+      <div class="role-card" data-role="crime"    onclick="selectRole(this)">
+        <div class="role-card__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.5 9.5L16 7M18.5 9.5L21 12L16 17L13 14M18.5 9.5L16 12M8 3H5L3 7L5 9H8L10 7L8 3Z"/></svg></div>
+        <div class="role-card__title">PRZESTĘPCA</div>
+        <div class="role-card__desc">Żyj poza prawem, buduj imperium przestępcze, dominuj ulicami Los Santos.</div>
+        <div class="role-card__check">✓</div>
+      </div>
+      <div class="role-card" data-role="civilian" onclick="selectRole(this)">
+        <div class="role-card__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></div>
+        <div class="role-card__title">CYWIL</div>
+        <div class="role-card__desc">Buduj karierę legalnie, otwieraj biznesy, żyj spokojnym życiem.</div>
+        <div class="role-card__check">✓</div>
+      </div>
+      <div class="role-card" data-role="faction"  onclick="selectRole(this)">
+        <div class="role-card__ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <div class="role-card__title">FRAKCJA</div>
+        <div class="role-card__desc">Dołącz do policji, ratownictwa lub innych organizacji.</div>
+        <div class="role-card__check">✓</div>
+      </div>
+    </div>
+    <button class="ls-btn ls-btn--primary" id="role-btn" onclick="confirmRole()" disabled>
+      WYBIERZ ŚCIEŻKĘ →
+    </button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: IDENTITY CREATION
+═════════════════════════════════════════════ -->
+<div class="ls-screen" id="screen-identity">
+  <div class="ls-glow" style="top:-20%;left:-10%"></div>
+  <div class="ls-scanlines"></div>
+  <div class="ls-center" style="max-width:500px">
+    <div class="steps">
+      <div class="step step--done">✓</div><div class="step-line step-line--done"></div>
+      <div class="step step--active">2</div><div class="step-line"></div>
+      <div class="step">3</div><div class="step-line"></div>
+      <div class="step">4</div>
+    </div>
+    <h1 class="ls-title" style="margin-top:1.5rem">STWÓRZ SWOJĄ POSTAĆ!</h1>
+    <p class="ls-sub">Wypełnij dane swojej postaci</p>
+    <div class="ls-form">
+      <div class="ls-field">
+        <label class="ls-label">Imię i Nazwisko</label>
+        <div style="display:flex;gap:.6rem">
+          <input class="ls-input" id="inp-firstname" placeholder="Imię"     maxlength="32">
+          <input class="ls-input" id="inp-lastname"  placeholder="Nazwisko" maxlength="32">
+        </div>
+      </div>
+      <div class="ls-field">
+        <label class="ls-label">Data Urodzenia</label>
+        <input class="ls-input" id="inp-dob" placeholder="np. 12/12/1999" maxlength="10">
+      </div>
+      <div class="ls-field">
+        <label class="ls-label">Wybierz płeć</label>
+        <div class="gender-row">
+          <div class="gender-opt active" data-g="0" onclick="pickGender(0,this)"><span class="gender-dot active"></span>Mężczyzna</div>
+          <div class="gender-opt"        data-g="1" onclick="pickGender(1,this)"><span class="gender-dot"></span>Kobieta</div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:.6rem;margin-top:1.5rem">
+      <button class="ls-btn ls-btn--ghost" onclick="goBack('screen-role')">← WSTECZ</button>
+      <button class="ls-btn ls-btn--primary" style="flex:1" onclick="confirmIdentity()">PRZEJDŹ DALEJ →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: CHARACTER CUSTOMIZATION (height/weight)
+     Matches Figma "CHARACTER CUSTOMIZATION" frame
+═════════════════════════════════════════════ -->
+<div class="ls-screen" id="screen-charcustom">
+  <div class="ls-glow" style="top:-20%;left:-10%"></div>
+  <div class="ls-scanlines"></div>
+  <!-- Left panel matching Figma layout -->
+  <div class="figma-panel">
+    <div class="steps">
+      <div class="step step--done">✓</div><div class="step-line step-line--done"></div>
+      <div class="step step--done">✓</div><div class="step-line step-line--done"></div>
+      <div class="step step--active">3</div><div class="step-line"></div>
+      <div class="step">4</div>
+    </div>
+    <h1 class="ls-title" style="font-size:2rem;margin-top:1.5rem">Tworzenie twojej postaci!</h1>
+    <p class="ls-sub">Wykreuj swoją postać i wyróżnij się na tle innych</p>
+
+    <div class="ls-form" style="margin-top:2rem">
+      <div class="ls-field">
+        <label class="ls-label">Wysokość (cm)</label>
+        <div class="slider-box">
+          <div class="slider-limits"><span>100</span><span>200</span></div>
+          <input class="ls-slider" id="sl-height" type="range" min="150" max="220" value="175"
+            oninput="this.previousElementSibling.nextElementSibling.textContent=this.value">
+          <div class="slider-val" id="height-val">175</div>
+        </div>
+      </div>
+      <div class="ls-field">
+        <label class="ls-label">Waga (kg)</label>
+        <div class="slider-box">
+          <div class="slider-limits"><span>40</span><span>200</span></div>
+          <input class="ls-slider" id="sl-weight" type="range" min="40" max="150" value="70"
+            oninput="this.previousElementSibling.nextElementSibling.textContent=this.value">
+          <div class="slider-val" id="weight-val">70</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:.6rem;margin-top:2rem">
+      <button class="ls-btn ls-btn--ghost" onclick="goBack('screen-identity')">← KROK WSTECZ</button>
+      <button class="ls-btn ls-btn--primary" style="flex:1" onclick="confirmCharCustom()">DALEJ →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: SPAWN SELECT
+═════════════════════════════════════════════ -->
+<div class="ls-screen" id="screen-spawn">
+  <div class="ls-glow" style="top:-20%;left:-10%"></div>
+  <div class="ls-scanlines"></div>
+  <div class="ls-center" style="max-width:600px">
+    <div class="steps">
+      <div class="step step--done">✓</div><div class="step-line step-line--done"></div>
+      <div class="step step--done">✓</div><div class="step-line step-line--done"></div>
+      <div class="step step--done">✓</div><div class="step-line step-line--done"></div>
+      <div class="step step--active">4</div>
+    </div>
+    <h1 class="ls-title" style="margin-top:1.5rem">GDZIE SIĘ RESPUJESZ?</h1>
+    <p class="ls-sub">Wybierz punkt startowy dla swojej postaci</p>
+    <div id="spawn-list" class="spawn-list"></div>
+    <button class="ls-btn ls-btn--primary" style="width:100%" id="spawn-btn" onclick="confirmSpawn()" disabled>
+      WEJDŹ DO GRY →
+    </button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCREEN: SKIN CREATOR
+═════════════════════════════════════════════ -->
+<div class="ls-screen" id="screen-skin">
+  <div class="skin-panel">
+
+    <!-- Header z logo -->
+    <div class="skin-header">
+      <div class="skin-header__title">Tworzenie postaci</div>
+    </div>
+
+    <!-- Top tabs: WYGLĄD / UBIÓR -->
+    <div class="skin-tabs">
+      <button class="skin-tab is-active" data-tab="appearance">WYGLĄD POSTACI</button>
+      <button class="skin-tab" data-tab="clothing">UBIÓR</button>
+    </div>
+
+    <!-- Scroll area: kategorie + active panel -->
+    <div class="skin-scroll" id="skin-scroll">
+      <!-- Wstrzykiwane przez app.js -->
+    </div>
+
+    <!-- Toggle row (always-visible) -->
+    <div class="skin-toggle-row" id="skin-toggle-row">
+      <!-- Wstrzykiwane przez app.js -->
+    </div>
+
+    <!-- Save button -->
+    <button class="skin-save-btn" id="skin-save-btn">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M20 6L9 17l-5-5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      ZATWIERDŹ POSTAĆ
+    </button>
+  </div>
+
+  <!-- Hint controls (off-panel, prawa krawędź) -->
+  <div class="skin-hint">
+    <div class="hint-item">
+      <span class="hint-key">LPM</span>
+      <span class="hint-label">Obracanie</span>
+    </div>
+    <div class="hint-item">
+      <span class="hint-key">PPM</span>
+      <span class="hint-label">Wysokość kamery</span>
+    </div>
+    <div class="hint-item">
+      <span class="hint-key">SCROLL</span>
+      <span class="hint-label">Przybliżenie</span>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

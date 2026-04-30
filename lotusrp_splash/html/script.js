@@ -1,87 +1,91 @@
-console.log('[lotusrp_splash] script.js loaded');
-
-const splash = document.getElementById('splash');
-const logoWrap = document.getElementById('logoWrap');
-const textWrap = document.getElementById('textWrap');
-const welcomeText = document.getElementById('welcomeText');
-const serverMain = document.getElementById('serverMain');
+const splash       = document.getElementById('splash');
+const logoWrap     = document.getElementById('logoWrap');
+const textWrap     = document.getElementById('textWrap');
+const sep          = document.getElementById('sep');
+const welcomeText  = document.getElementById('welcomeText');
+const serverMain   = document.getElementById('serverMain');
 const serverShadow = document.getElementById('serverShadow');
-const debugMarker = document.getElementById('debugMarker');
 
 let activeTimers = [];
+function clearTimers(){ activeTimers.forEach(t => clearTimeout(t)); activeTimers = []; }
 
-function updateDebug(msg) {
-    if (debugMarker) {
-        debugMarker.textContent = 'NUI: ' + msg;
-    }
-    console.log('[lotusrp_splash] ' + msg);
+function buildLetters(text){
+  serverMain.innerHTML = '';
+  serverShadow.textContent = text;
+  [...text].forEach(ch => {
+    const s = document.createElement('span');
+    s.className = 'splash__letter';
+    s.textContent = ch === ' ' ? ' ' : ch;
+    serverMain.appendChild(s);
+  });
 }
 
-updateDebug('script loaded');
-
-function clearTimers() {
-    activeTimers.forEach(t => clearTimeout(t));
-    activeTimers = [];
+function animateLetters(startDelay){
+  const letters = [...serverMain.querySelectorAll('.splash__letter')];
+  letters.forEach((l, i) => {
+    activeTimers.push(setTimeout(() => l.classList.add('in'),
+      startDelay + i * 65));
+    activeTimers.push(setTimeout(() => {
+      l.classList.add('floating');
+      l.style.animationDelay = (i * 0.18).toFixed(2) + 's';
+    }, startDelay + i * 65 + 480));
+  });
 }
 
-function show(config) {
-    updateDebug('show() called');
+function show(config){
+  const cfg = config || window.LotusRPSplashDefaults || {
+    WelcomeText:'WITAJ NA', ServerName:'LOTUSRP',
+    Timing:{blackFadeIn:400,logoAppear:600,textAppear:1200,hold:2200,fadeOut:800}
+  };
+  const t = cfg.Timing;
 
-    const cfg = config || window.LotusRPSplashDefaults;
-    const t = cfg.Timing;
+  welcomeText.textContent = cfg.WelcomeText;
+  buildLetters(cfg.ServerName);
 
-    welcomeText.textContent = cfg.WelcomeText;
-    serverMain.textContent = cfg.ServerName;
-    serverShadow.textContent = cfg.ServerName;
+  clearTimers();
+  splash.classList.remove('is-hiding');
+  logoWrap.classList.remove('is-showing');
+  textWrap.classList.remove('is-showing');
+  sep.classList.remove('is-showing');
 
-    clearTimers();
+  requestAnimationFrame(() => splash.classList.add('is-visible'));
+
+  activeTimers.push(setTimeout(() =>
+    logoWrap.classList.add('is-showing'),
+    t.blackFadeIn + t.logoAppear * 0.15));
+
+  const textStart = t.blackFadeIn + t.logoAppear + t.textAppear * 0.15;
+  activeTimers.push(setTimeout(() =>
+    sep.classList.add('is-showing'), textStart - 120));
+  activeTimers.push(setTimeout(() => {
+    textWrap.classList.add('is-showing');
+    animateLetters(160);
+  }, textStart));
+}
+
+function hide(){
+  clearTimers();
+  splash.classList.remove('is-visible');
+  splash.classList.add('is-hiding');
+  setTimeout(() => {
     splash.classList.remove('is-hiding');
     logoWrap.classList.remove('is-showing');
     textWrap.classList.remove('is-showing');
-
-    requestAnimationFrame(() => {
-        splash.classList.add('is-visible');
-        updateDebug('splash is-visible');
+    sep.classList.remove('is-showing');
+    serverMain.querySelectorAll('.splash__letter').forEach(l => {
+      l.classList.remove('in','floating');
+      l.style.animationDelay = '';
     });
-
-    activeTimers.push(setTimeout(() => {
-        logoWrap.classList.add('is-showing');
-        updateDebug('logo showing');
-    }, t.blackFadeIn + t.logoAppear * 0.2));
-
-    activeTimers.push(setTimeout(() => {
-        textWrap.classList.add('is-showing');
-        updateDebug('text showing');
-    }, t.blackFadeIn + t.logoAppear + t.textAppear * 0.2));
+  }, 900);
 }
 
-function hide() {
-    updateDebug('hide() called');
-    clearTimers();
-    splash.classList.remove('is-visible');
-    splash.classList.add('is-hiding');
-
-    setTimeout(() => {
-        splash.classList.remove('is-hiding');
-        logoWrap.classList.remove('is-showing');
-        textWrap.classList.remove('is-showing');
-        updateDebug('hidden');
-    }, 800);
-}
-
-window.addEventListener('message', (e) => {
-    const data = e.data;
-    if (!data || !data.action) return;
-
-    updateDebug('message: ' + data.action);
-
-    if (data.action === 'show') {
-        show(data.config);
-    } else if (data.action === 'hide') {
-        hide();
-    }
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || !d.action) return;
+  if (d.action === 'show') show(d.config);
+  else if (d.action === 'hide') hide();
 });
 
-if (window.location.protocol === 'file:' || window.location.hostname === 'localhost') {
-    setTimeout(() => show(), 500);
+if (window.location.protocol === 'file:' || window.location.hostname === 'localhost'){
+  setTimeout(() => show(), 400);
 }

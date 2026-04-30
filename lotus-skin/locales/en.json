@@ -1,0 +1,25 @@
+{
+    "identity": {
+        "role_selected":  "Path selected: %s",
+        "invalid_data":   "Please fill all fields correctly.",
+        "no_outfits":     "You have no saved outfits yet.",
+        "outfit_saved":   "Outfit saved: %s.",
+        "outfit_deleted": "Outfit deleted.",
+        "no_money":       "You're %s short."
+    },
+    "errors": {
+        "invalid_role":   "Invalid path."
+    },
+    "spawn": {
+        "respawned":      "Spawned at %s."
+    },
+    "skin": {
+        "title":          "Character creation",
+        "save":           "CONFIRM CHARACTER",
+        "tab_appearance": "APPEARANCE",
+        "tab_clothing":   "CLOTHING",
+        "no_illenium":    "illenium-appearance not found — contact admin.",
+        "save_failed":    "Save failed. Try again.",
+        "saved_ok":       "Character saved successfully."
+    }
+}
