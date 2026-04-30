@@ -1,6 +1,7 @@
 local splashShown = false
 local splashFinished = false
 local loadingScreenKilled = false
+local introReadyReceived = false  -- sygnał od lotusrp_intro że scena gotowa
 
 local function debug(msg)
     print('[lotusrp_splash] ' .. tostring(msg))
@@ -47,7 +48,6 @@ local function playSplash()
     })
 
     Wait(300)
-
     DoScreenFadeIn(400)
 
     if Config.FreezePlayer then
@@ -65,6 +65,7 @@ local function playSplash()
     debug('playSplash: total duration ' .. totalDuration .. 'ms')
 
     CreateThread(function()
+        -- 1. Odczekaj minimalny czas animacji splasha
         local startTime = GetGameTimer()
         while GetGameTimer() - startTime < totalDuration do
             if Config.DisableControls then
@@ -75,10 +76,30 @@ local function playSplash()
             Wait(0)
         end
 
-        debug('playSplash: timing complete, hiding')
+        debug('playSplash: timing complete — firing splash:finished, waiting for intro ready')
+
+        -- 2. Odpal splash:finished żeby intro zaczęło setup
+        -- NIE ukrywamy NUI jeszcze — splash pozostaje widoczny
+        -- jako "ekran ładowania" podczas gdy intro ładuje modele/streaming
+        TriggerEvent('lotusrp:splash:finished')
+
+        -- 3. Czekaj na sygnał od intro że scena jest gotowa (max 15 s)
+        introReadyReceived = false
+        local deadline = GetGameTimer() + 15000
+        while not introReadyReceived and GetGameTimer() < deadline do
+            Wait(50)
+        end
+
+        if not introReadyReceived then
+            debug('WARN: introReady timeout (15s) — hiding splash anyway')
+        else
+            debug('introReady received — hiding splash')
+        end
+
+        -- 4. Teraz dopiero chowamy splash NUI
         SendNUIMessage({ action = 'hide' })
 
-        Wait(800)
+        Wait(600)
 
         if Config.FreezePlayer then
             local playerPed = PlayerPedId()
@@ -87,16 +108,21 @@ local function playSplash()
         end
 
         splashFinished = true
-        TriggerEvent('lotusrp:splash:finished')
-        debug('playSplash: finished - event triggered')
+        debug('playSplash: fully finished')
     end)
 end
 
+-- =====================================================================
+-- Intro sygnalizuje że scena jest gotowa — teraz możemy ukryć splash
+-- =====================================================================
+AddEventHandler('lotusrp:splash:introReady', function()
+    debug('lotusrp:splash:introReady received')
+    introReadyReceived = true
+end)
+
 CreateThread(function()
     debug('Splash controller started')
-
     Wait(1500)
-
     killLoadingScreen()
     Wait(300)
 
@@ -110,6 +136,7 @@ RegisterNetEvent('lotusrp:splash:play', function()
     debug('lotusrp:splash:play event received')
     splashShown = false
     splashFinished = false
+    introReadyReceived = false
     playSplash()
 end)
 
@@ -128,13 +155,14 @@ RegisterCommand('lotusrp_splash_test', function()
     debug('Test command triggered')
     splashShown = false
     splashFinished = false
+    introReadyReceived = false
     playSplash()
 end, false)
 
 RegisterCommand('lotusrp_splash_force_finish', function()
     debug('Force finish command triggered')
+    introReadyReceived = true  -- odblokuj oczekiwanie
     splashFinished = true
-    TriggerEvent('lotusrp:splash:finished')
     SendNUIMessage({ action = 'hide' })
     local playerPed = PlayerPedId()
     FreezeEntityPosition(playerPed, false)
@@ -147,10 +175,11 @@ RegisterCommand('lotusrp_splash_kill_loading', function()
 end, false)
 
 RegisterCommand('lotusrp_splash_status', function()
-    debug('splashShown=' .. tostring(splashShown) .. ' splashFinished=' .. tostring(splashFinished))
-    debug('loadingScreenKilled=' .. tostring(loadingScreenKilled))
-    debug('Session started=' .. tostring(NetworkIsSessionStarted()))
-    debug('Screen faded in=' .. tostring(IsScreenFadedIn()))
-    debug('Screen faded out=' .. tostring(IsScreenFadedOut()))
-    debug('Loading screen active=' .. tostring(GetIsLoadingScreenActive()))
+    debug('splashShown='       .. tostring(splashShown))
+    debug('splashFinished='    .. tostring(splashFinished))
+    debug('introReady='        .. tostring(introReadyReceived))
+    debug('loadingKilled='     .. tostring(loadingScreenKilled))
+    debug('SessionStarted='    .. tostring(NetworkIsSessionStarted()))
+    debug('ScreenFadedIn='     .. tostring(IsScreenFadedIn()))
+    debug('LoadingActive='     .. tostring(GetIsLoadingScreenActive()))
 end, false)

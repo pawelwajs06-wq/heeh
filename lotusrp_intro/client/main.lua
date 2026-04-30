@@ -1,10 +1,11 @@
 LotusIntro = LotusIntro or {}
 LotusIntro.Main = {}
 
-local introFinished = false
-local introInProgress = false
-local skipRequested = false
-local fetchedCharData = nil  -- { skin, gender } albo nil albo false (timeout sentinel)
+local introFinished    = false
+local introInProgress  = false
+local skipRequested    = false
+local fetchedCharData  = nil
+local serverCleared    = false
 
 local function debug(msg)
     if Config.Debug then
@@ -26,7 +27,6 @@ local function checkSkipKey()
     )
 end
 
--- Skip key listener (oddzielny thread, aktywny tylko w trakcie cutscenki)
 local function startSkipListener()
     skipRequested = false
     if not isSkipAvailable() then
@@ -45,105 +45,137 @@ local function startSkipListener()
     end)
 end
 
--- Główny event chain
+-- FIX C2: server gate
+RegisterNetEvent('lotusrp:intro:serverCleared', function()
+    serverCleared = true
+    debug('serverCleared received')
+end)
+
 AddEventHandler('lotusrp:splash:finished', function()
     if introInProgress or introFinished then
         debug('splash:finished received but intro already in progress/finished, ignoring')
         return
     end
     introInProgress = true
-    debug('splash:finished received, starting intro sequence')
+    debug('splash:finished received — starting scene setup (splash NUI still visible)')
 
-    -- ACK do servera (timestamp dla anti-cheat)
+    -- Ekran jest jeszcze pokryty splashem — możemy spokojnie robić setup
+    -- bez DoScreenFadeOut. Splash zostanie ukryty dopiero gdy my go o to poprosimy.
+
     TriggerServerEvent('lotusrp:intro:splashAck')
 
-    -- 1. Fetch character data (async, ze timeoutem)
+    -- 1. SetFocusArea przed wszystkim — streaming HD tekstur od razu
+    LotusIntro.Scene.setFocusArea()
+
+    -- 2. Fetch character data (async, 3 s timeout)
     fetchedCharData = nil
     TriggerServerEvent('lotusrp:intro:fetchCharacters')
     local fetchDeadline = GetGameTimer() + 3000
     while fetchedCharData == nil and GetGameTimer() < fetchDeadline do
         Wait(50)
     end
-    -- fetchedCharData is now: { skin=..., gender=... } albo false (timeout) albo nil (fresh)
 
-    -- 2. Preload models
+    -- 3. Preload models (ox_lib requestModel)
     LotusIntro.Scene.preloadAllModels()
 
-    -- 3. Pre-stream area (blocking, max 5s)
+    -- 4. Pre-stream area (blocking)
     LotusIntro.Scene.preStreamSceneArea()
 
-    -- 4. Hide real player off-map
+    -- 5. Hide real player — po SetFocusArea i preStream
     LotusIntro.Scene.hideRealPlayerPed()
 
-    -- 5. Spawn entities
-    local skin = (type(fetchedCharData) == 'table') and fetchedCharData.skin or nil
-    local gender = (type(fetchedCharData) == 'table') and (fetchedCharData.gender or 0) or 0
+    -- 6. Spawn entities
+    local skin    = (type(fetchedCharData) == 'table') and fetchedCharData.skin   or nil
+    local gender  = (type(fetchedCharData) == 'table') and (fetchedCharData.gender or 0) or 0
     local playerPed = LotusIntro.Scene.spawnPlayerPed(skin, gender)
     LotusIntro.Scene.spawnSwatCop(playerPed)
     LotusIntro.Scene.spawnHelicopter()
 
-    -- 6. World state + pop disable
+    -- Uruchom tracking searchlightu PO spawnie obu pedów
+    LotusIntro.Scene.startSearchlightOnPlayer()
+
+    -- 7. World state + pop disable
     LotusIntro.Scene.setupWorldState()
     LotusIntro.Scene.startWorldPopulationDisableLoop()
 
-    -- 7. Camera setup at W1, render
-    -- (cameras created inside flyDroneSequence)
+    -- 8. Przygotuj kamery — W1 aktywna zanim cokolwiek pokażemy
+    LotusIntro.Camera.prepareCameras()
 
-    -- 8. Fade in (splash zostawił czarny screen)
+    -- =====================================================================
+    -- FIX SPLASH: Scena gotowa — informujemy splash że może się schować.
+    -- Splash ukryje NUI (fade out), a my wtedy robimy DoScreenFadeIn.
+    -- Dzięki temu gracz widzi splash przez CAŁY czas setupu (modele,
+    -- streaming, spawn), a przejście splash→scenka jest płynne.
+    -- =====================================================================
+    debug('Scene ready — signaling splash to hide')
+    TriggerEvent('lotusrp:splash:introReady')
+
+    -- Daj splashowi chwilę na fade out swojego NUI (600 ms w client.lua)
+    Wait(700)
+
+    -- 9. Fade in — kamery aktywne, splash już ukryty
     DoScreenFadeIn(Config.Camera.fadeInMs)
 
-    -- 9. Start skip listener
+    -- 10. Skip listener
     startSkipListener()
 
-    -- 10. Drone flight (blocking 5s)
+    -- 11. Drone flight
     local finalCam, wasSkipped = LotusIntro.Camera.flyDroneSequence(checkSkipKey)
 
     if wasSkipped then
-        debug('intro SKIPPED, fast-fade and teleport to W3')
+        debug('intro SKIPPED')
         DoScreenFadeOut(Config.Skip.fastFadeMs)
         Wait(Config.Skip.fastFadeMs)
         LotusIntro.Camera.teleportToFinal()
         DoScreenFadeIn(Config.Skip.fastFadeMs)
     end
 
-    -- 11. Mark seen w KVP
+    -- 12. Mark seen
     markSkipAvailable()
 
-    -- 12. Fire intro:finished + ACK do servera
-    introFinished = true
-    introInProgress = false
+    -- 13. Server gate (FIX C2, max 5 s)
+    serverCleared = false
     TriggerServerEvent('lotusrp:intro:finishedAck', wasSkipped)
+
+    local clearDeadline = GetGameTimer() + 5000
+    while not serverCleared and GetGameTimer() < clearDeadline do
+        Wait(50)
+    end
+
+    if not serverCleared then
+        debug('WARN: serverCleared timeout — proceeding anyway')
+    end
+
+    introFinished   = true
+    introInProgress = false
     TriggerEvent('lotusrp:intro:finished')
     debug('intro:finished fired')
 end)
 
 RegisterNetEvent('lotusrp:intro:charactersResponse', function(data)
-    fetchedCharData = data or false  -- false = timeout sentinel, nil = w trakcie
-    debug('charactersResponse received: ' .. tostring(data ~= nil))
+    fetchedCharData = data or false
+    debug('charactersResponse: ' .. tostring(data ~= nil))
 end)
 
--- Charselect potwierdza wybór → teardown + spawn handoff
 RegisterNetEvent('lotusrp:charselect:confirmedAck', function(slot)
-    debug('charselect:confirmedAck, tearing down. slot=' .. tostring(slot))
+    debug('charselect:confirmedAck slot=' .. tostring(slot))
     DoScreenFadeOut(Config.Camera.fadeOutMs)
     Wait(Config.Camera.fadeOutMs)
     LotusIntro.Camera.destroyAll()
     LotusIntro.Scene.teardownScene()
 
-    -- Reset routing bucket przed real spawnem
     TriggerServerEvent('lotusrp:intro:requestBucketReset')
-    Wait(100)  -- daj serwerowi chwilę na propagation
+    Wait(100)
 
     TriggerEvent('lotusrp:spawn:start', slot)
 end)
 
 -- =====================================================================
--- Eksporty publiczne
+-- Eksporty
 -- =====================================================================
-
 exports('GetPreviewPed', function()
-    local entities = LotusIntro.Scene.getEntitiesAll()
-    return entities.playerPed
+    local e = LotusIntro.Scene.getEntitiesAll()
+    return e.playerPed
 end)
 
 exports('GetSceneCamera', function()
@@ -168,10 +200,6 @@ exports('IsIntroFinished', function()
     return introFinished
 end)
 
--- =====================================================================
--- Safety net — resource stop = full teardown
--- =====================================================================
-
 AddEventHandler('onResourceStop', function(resourceName)
     if resourceName ~= GetCurrentResourceName() then return end
     debug('onResourceStop: emergency teardown')
@@ -179,7 +207,6 @@ AddEventHandler('onResourceStop', function(resourceName)
     LotusIntro.Scene.teardownScene()
 end)
 
--- Debug exports (tylko jeśli Config.Debug = true)
 if Config.Debug then
     RegisterCommand('lotus_intro_test', function()
         TriggerEvent('lotusrp:splash:finished')
@@ -188,13 +215,15 @@ if Config.Debug then
     RegisterCommand('lotus_intro_teardown', function()
         LotusIntro.Camera.destroyAll()
         LotusIntro.Scene.teardownScene()
-        introFinished = false
+        introFinished   = false
         introInProgress = false
+        serverCleared   = false
     end, false)
 
     RegisterCommand('lotus_intro_status', function()
-        print('introFinished=' .. tostring(introFinished) ..
-              ' introInProgress=' .. tostring(introInProgress) ..
+        print('introFinished='  .. tostring(introFinished) ..
+              ' inProgress='    .. tostring(introInProgress) ..
+              ' serverCleared=' .. tostring(serverCleared) ..
               ' skipAvailable=' .. tostring(isSkipAvailable()))
     end, false)
 end

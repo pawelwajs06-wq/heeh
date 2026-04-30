@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://kit-pro.fontawesome.com/releases/v6.1.1/css/pro.min.css">
+<link rel="stylesheet" href="style.css">
+<title>LotusRP</title>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     OVERLAY CONTAINER (zarządza kolejnością ekranów)
+══════════════════════════════════════════════════════ -->
+<div id="overlay-root"></div>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN 1: ROLE SELECT
+══════════════════════════════════════════════════════ -->
+<div class="lotus-screen" id="screen-role" style="display:none">
+  <div class="ls-bg-glow ls-glow-red" style="top:-20%;left:-10%"></div>
+  <div class="ls-bg-glow ls-glow-dark" style="bottom:-20%;right:-10%"></div>
+  <div class="ls-scanlines"></div>
+
+  <div class="ls-center-box" style="max-width:920px">
+    <div class="ls-logo-badge">
+      <img src="../assets/logo.svg" alt="LotusRP" onerror="this.style.display='none'">
+    </div>
+    <h1 class="ls-title-xl">KIM CHCESZ BYĆ?</h1>
+    <p class="ls-subtitle">Wybierz swoją ścieżkę na serwerze. Ten wybór można zmienić później.</p>
+
+    <div class="role-cards" id="role-cards">
+      <div class="role-card" data-role="crime" onclick="selectRole(this)">
+        <div class="role-card__glow"></div>
+        <div class="role-card__icon">
+          <i class="fa-solid fa-gun"></i>
+        </div>
+        <div class="role-card__body">
+          <div class="role-card__title">PRZESTĘPCA</div>
+          <div class="role-card__desc">Żyj poza prawem, buduj imperium przestępcze, dominuj ulicami Los Santos.</div>
+        </div>
+        <div class="role-card__check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="role-card" data-role="civilian" onclick="selectRole(this)">
+        <div class="role-card__glow"></div>
+        <div class="role-card__icon">
+          <i class="fa-solid fa-briefcase"></i>
+        </div>
+        <div class="role-card__body">
+          <div class="role-card__title">CYWIL</div>
+          <div class="role-card__desc">Buduj karierę legalnie, otwieraj biznesy, żyj spokojnym życiem obywatela.</div>
+        </div>
+        <div class="role-card__check"><i class="fa-solid fa-check"></i></div>
+      </div>
+
+      <div class="role-card" data-role="faction" onclick="selectRole(this)">
+        <div class="role-card__glow"></div>
+        <div class="role-card__icon">
+          <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div class="role-card__body">
+          <div class="role-card__title">FRAKCJA</div>
+          <div class="role-card__desc">Dołącz do policji, ratownictwa medycznego lub innych organizacji.</div>
+        </div>
+        <div class="role-card__check"><i class="fa-solid fa-check"></i></div>
+      </div>
+    </div>
+
+    <button class="ls-btn ls-btn-primary" id="role-confirm-btn" onclick="confirmRole()" disabled>
+      WYBIERZ ŚCIEŻKĘ
+      <i class="fa-solid fa-arrow-right"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN 2: IDENTITY CREATION
+══════════════════════════════════════════════════════ -->
+<div class="lotus-screen" id="screen-identity" style="display:none">
+  <div class="ls-bg-glow ls-glow-red" style="top:-20%;left:-10%"></div>
+  <div class="ls-scanlines"></div>
+
+  <div class="ls-center-box" style="max-width:520px">
+    <div class="ls-step-indicator">
+      <div class="step done"><i class="fa-solid fa-check"></i></div>
+      <div class="step-line done"></div>
+      <div class="step active">2</div>
+      <div class="step-line"></div>
+      <div class="step">3</div>
+      <div class="step-line"></div>
+      <div class="step">4</div>
+    </div>
+
+    <h1 class="ls-title-xl" style="margin-top:1.5rem">STWÓRZ SWOJĄ POSTAĆ!</h1>
+    <p class="ls-subtitle">Wypełnij dane swojej postaci</p>
+
+    <div class="ls-form">
+      <div class="ls-field-group">
+        <label class="ls-label"><i class="fa-solid fa-user"></i> Imię i Nazwisko</label>
+        <div style="display:flex;gap:.75rem">
+          <input class="ls-input" id="input-firstname" type="text" placeholder="Imię" maxlength="32">
+          <input class="ls-input" id="input-lastname"  type="text" placeholder="Nazwisko" maxlength="32">
+        </div>
+      </div>
+
+      <div class="ls-field-group">
+        <label class="ls-label"><i class="fa-solid fa-calendar"></i> Data Urodzenia</label>
+        <input class="ls-input" id="input-dob" type="text" placeholder="np. 12/12/1999" maxlength="10">
+      </div>
+
+      <div class="ls-field-group">
+        <label class="ls-label"><i class="fa-solid fa-venus-mars"></i> Wybierz płeć</label>
+        <div class="gender-toggle">
+          <div class="gender-opt active" data-gender="0" onclick="selectGender(0, this)">
+            <div class="gender-dot active"></div>
+            Mężczyzna
+          </div>
+          <div class="gender-opt" data-gender="1" onclick="selectGender(1, this)">
+            <div class="gender-dot"></div>
+            Kobieta
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:.75rem;margin-top:1.5rem">
+      <button class="ls-btn ls-btn-ghost" onclick="goBack('screen-role')">
+        <i class="fa-solid fa-arrow-left"></i> WSTECZ
+      </button>
+      <button class="ls-btn ls-btn-primary" style="flex:1" onclick="confirmIdentity()">
+        PRZEJDŹ DALEJ <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN 3: CHARACTER CUSTOMIZATION (height/weight)
+══════════════════════════════════════════════════════ -->
+<div class="lotus-screen" id="screen-charcustom" style="display:none">
+  <div class="ls-bg-glow ls-glow-red" style="top:-20%;left:-10%"></div>
+  <div class="ls-scanlines"></div>
+
+  <div class="ls-side-panel ls-panel-left">
+    <div class="ls-step-indicator">
+      <div class="step done"><i class="fa-solid fa-check"></i></div>
+      <div class="step-line done"></div>
+      <div class="step done"><i class="fa-solid fa-check"></i></div>
+      <div class="step-line done"></div>
+      <div class="step active">3</div>
+      <div class="step-line"></div>
+      <div class="step">4</div>
+    </div>
+
+    <h1 class="ls-title-lg" style="margin-top:1.5rem">Tworzenie twojej postaci!</h1>
+    <p class="ls-subtitle">Wykreuj swoją postać i wyróżnij się na tle innych</p>
+
+    <div class="ls-form" style="margin-top:2rem">
+      <div class="ls-field-group">
+        <label class="ls-label">Wysokość (cm)</label>
+        <div class="ls-slider-wrapper">
+          <span class="ls-slider-val" id="height-val">175</span>
+          <input class="ls-slider" id="slider-height" type="range" min="150" max="220" value="175"
+            oninput="document.getElementById('height-val').textContent=this.value">
+          <div class="ls-slider-limits"><span>150</span><span>220</span></div>
+        </div>
+      </div>
+
+      <div class="ls-field-group">
+        <label class="ls-label">Waga (kg)</label>
+        <div class="ls-slider-wrapper">
+          <span class="ls-slider-val" id="weight-val">70</span>
+          <input class="ls-slider" id="slider-weight" type="range" min="40" max="150" value="70"
+            oninput="document.getElementById('weight-val').textContent=this.value">
+          <div class="ls-slider-limits"><span>40</span><span>150</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:.75rem;margin-top:2rem">
+      <button class="ls-btn ls-btn-ghost" onclick="goBack('screen-identity')">
+        <i class="fa-solid fa-arrow-left"></i> KROK WSTECZ
+      </button>
+      <button class="ls-btn ls-btn-primary" style="flex:1" onclick="confirmCharCustom()">
+        DALEJ <i class="fa-solid fa-arrow-right"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN 4: SPAWN SELECT
+══════════════════════════════════════════════════════ -->
+<div class="lotus-screen" id="screen-spawn" style="display:none">
+  <div class="ls-bg-glow ls-glow-red" style="top:-20%;left:-10%"></div>
+  <div class="ls-scanlines"></div>
+
+  <div class="ls-center-box" style="max-width:640px">
+    <div class="ls-step-indicator">
+      <div class="step done"><i class="fa-solid fa-check"></i></div>
+      <div class="step-line done"></div>
+      <div class="step done"><i class="fa-solid fa-check"></i></div>
+      <div class="step-line done"></div>
+      <div class="step done"><i class="fa-solid fa-check"></i></div>
+      <div class="step-line done"></div>
+      <div class="step active">4</div>
+    </div>
+
+    <h1 class="ls-title-xl" style="margin-top:1.5rem">GDZIE SIĘ RESPUJESZ?</h1>
+    <p class="ls-subtitle">Wybierz punkt startowy dla swojej postaci</p>
+
+    <div class="spawn-list" id="spawn-list">
+      <!-- wypełniane przez JS -->
+    </div>
+
+    <button class="ls-btn ls-btn-primary ls-full-btn" id="spawn-confirm-btn" onclick="confirmSpawn()" disabled>
+      WEJDŹ DO GRY <i class="fa-solid fa-play"></i>
+    </button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     ORIGINAL SKIN MENU WRAPPER (istniejący kod)
+══════════════════════════════════════════════════════ -->
+<div id="skin-menu-root" style="display:none">
+  <!-- Alert / confirm -->
+  <div class="alert-wrapper" id="alert-wrapper">
+    <span>Czy chcesz zapisać wszystkie zmiany?</span>
+    <span>Po zapisaniu nie będzie możliwości odwrotu</span>
+    <div class="alert-buttons">
+      <div class="alert-btn" onclick="CloseSkin(true)">Zapisz</div>
+      <div class="alert-btn" onclick="CloseSkin(false)">Nie zapisuj</div>
+      <div class="alert-btn" onclick="CloseAlert()">Anuluj</div>
+    </div>
+  </div>
+
+  <div class="skin-helper">
+    <div><div class="help-btn">LPM</div><span>Obracanie Postaci</span></div>
+    <div><div class="help-btn">PPM</div><span>Wysokość kamery</span></div>
+    <div><div class="help-btn">SCROLL</div><span>Przybliżenie kamery</span></div>
+  </div>
+
+  <div class="main-wrapper">
+    <div class="toggler-wrapper">
+      <div data-skin="helmet_1" class="toggle-skin"><i class="fa-solid fa-hat-cowboy"></i></div>
+      <div data-skin="glasses_1" class="toggle-skin"><i class="fa-solid fa-glasses"></i></div>
+      <div data-skin="mask_1" class="toggle-skin"><i class="fa-solid fa-masks-theater"></i></div>
+      <div data-skin="torso_1" class="toggle-skin"><i class="fa-solid fa-shirt"></i></div>
+      <div data-skin="pants_1" class="toggle-skin"><img src="img/pants.svg" alt=""></div>
+      <div data-skin="shoes_1" class="toggle-skin"><img src="img/shoes.svg" alt=""></div>
+    </div>
+    <div class="menu-wrapper">
+      <span id="skin-menu-title">Tworzenie Postaci</span>
+      <div class="menu-buttons">
+        <div class="menu-btn active-btn" id="face-btn"    onclick="SwitchTab('face')">TWARZ</div>
+        <div class="menu-btn"           id="body-btn"    onclick="SwitchTab('body')">CIAŁO</div>
+        <div class="menu-btn"           id="clothes-btn" onclick="SwitchTab('clothes')">UBRANIA</div>
+        <div class="menu-btn"           id="addons-btn"  onclick="SwitchTab('addons')">DODATKI</div>
+        <div class="menu-btn"           id="makeup-btn"  onclick="SwitchTab('makeup')">MAKIJAŻ</div>
+      </div>
+      <div class="skin-wrapper">
+        <section id="face-page"></section>
+        <section id="body-page"    style="display:none"></section>
+        <section id="clothes-page" style="display:none"></section>
+        <section id="addons-page"  style="display:none"></section>
+        <section id="makeup-page"  style="display:none"></section>
+        <section id="tattoos-page" style="display:none"></section>
+      </div>
+      <div class="skin-bot">
+        <div class="menu-btn" onclick="AlertMenu()">ZAPISZ</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

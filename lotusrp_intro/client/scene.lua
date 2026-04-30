@@ -1,16 +1,18 @@
 LotusIntro = LotusIntro or {}
 LotusIntro.Scene = {}
 
--- Tracking handles dla teardown
 local entities = {
-    playerPed = nil,
-    swatCop = nil,
+    playerPed  = nil,
+    swatCop    = nil,
     helicopter = nil,
 }
 
-local worldPopThread = nil
-local worldPopActive = false
+local worldPopActive   = false
 local realPlayerHidden = false
+local focusAreaActive  = false
+
+-- Dicts zaladowane przez lib.requestAnimDict ó musimy je zwolnic w teardown
+local loadedAnimDicts  = {}
 
 local function debug(msg)
     if Config.Debug then
@@ -18,28 +20,45 @@ local function debug(msg)
     end
 end
 
--- ≈Åaduje model z timeout. Zwraca hash (number) lub nil.
+-- =====================================================================
+-- ox_lib model loader ó zastepuje reczny RequestModel + petle while
+-- lib.requestAnimDict() rzuca blad dla nieistniejacych dictÛw,
+-- wiec opakowujemy w pcall
+-- Docs: coxdocs.dev/ox_lib/Modules/Streaming/Client
+-- =====================================================================
 function LotusIntro.Scene.loadModelAsync(modelName, timeoutMs)
-    local hash = type(modelName) == 'string' and GetHashKey(modelName) or modelName
-    if HasModelLoaded(hash) then return hash end
-
-    RequestModel(hash)
-    local deadline = GetGameTimer() + (timeoutMs or Config.Streaming.modelLoadTimeoutMs)
-    while not HasModelLoaded(hash) and GetGameTimer() < deadline do
-        Wait(50)
-        RequestModel(hash)
-    end
-
-    if HasModelLoaded(hash) then
-        return hash
-    else
-        debug('FAIL loadModel: ' .. tostring(modelName))
+    local ok, err = pcall(lib.requestModel, modelName, timeoutMs or Config.Streaming.modelLoadTimeoutMs)
+    if not ok then
+        debug('FAIL loadModel: ' .. tostring(modelName) .. ' ó ' .. tostring(err))
         return nil
     end
+    return type(modelName) == 'string' and GetHashKey(modelName) or modelName
 end
 
--- Preload wszystkich modeli przed startem cutscenki.
--- Modele freemode preloaded dla p√≥≈∫niejszych M‚ÜîF swap√≥w (sekcja 6 spec).
+-- Laduje anim dict przez ox_lib, zapamietuje do zwolnienia w teardown
+local function loadAnimDictOx(dict)
+    if HasAnimDictLoaded(dict) then return true end
+    local ok, err = pcall(lib.requestAnimDict, dict, 5000)
+    if not ok then
+        debug('FAIL loadAnimDict: ' .. dict .. ' ó ' .. tostring(err))
+        return false
+    end
+    loadedAnimDicts[dict] = true
+    return true
+end
+
+local function releaseAllAnimDicts()
+    for dict in pairs(loadedAnimDicts) do
+        if HasAnimDictLoaded(dict) then
+            RemoveAnimDict(dict)
+        end
+    end
+    loadedAnimDicts = {}
+end
+
+-- =====================================================================
+-- Preload
+-- =====================================================================
 function LotusIntro.Scene.preloadAllModels()
     debug('preloading models...')
     local models = {
@@ -50,33 +69,40 @@ function LotusIntro.Scene.preloadAllModels()
     }
     for _, name in ipairs(models) do
         local h = LotusIntro.Scene.loadModelAsync(name, Config.Streaming.modelLoadTimeoutMs)
-        if not h then
-            debug('preload PARTIAL FAIL: ' .. name)
-        end
+        if not h then debug('preload PARTIAL FAIL: ' .. name) end
     end
     debug('preload done')
 end
 
--- Akcesor entities dla appearance.lua i main.lua
-function LotusIntro.Scene.getEntitiesAll()
-    return entities
+function LotusIntro.Scene.getEntitiesAll() return entities end
+function LotusIntro.Scene.setPlayerPed(ped) entities.playerPed = ped end
+
+-- =====================================================================
+-- SetFocusArea ó streaming HD tekstur wokÛl sceny
+-- =====================================================================
+function LotusIntro.Scene.setFocusArea()
+    if focusAreaActive then return end
+    focusAreaActive = true
+    local p = Config.PlayerPed.coords
+    SetFocusArea(p.x, p.y, p.z, 0.0, 0.0, 0.0)
+    debug('SetFocusArea -> scene coords')
 end
 
-function LotusIntro.Scene.setPlayerPed(ped)
-    entities.playerPed = ped
+function LotusIntro.Scene.clearFocusArea()
+    if not focusAreaActive then return end
+    focusAreaActive = false
+    ClearFocus()
+    debug('ClearFocus')
 end
 
 -- =====================================================================
--- Apply skin helpers (qbx_core skin format)
+-- Skin helpers
 -- =====================================================================
--- skinData mo≈ºe mieƒá: components[i] = {drawable, texture}, headOverlays[i] = {value, opacity}, headBlend = {...}
 function LotusIntro.Scene.applyComponents(ped, skinData)
     if not skinData or not skinData.components then return end
     for compId, data in pairs(skinData.components) do
         local id = tonumber(compId)
-        if id then
-            SetPedComponentVariation(ped, id, data.drawable or 0, data.texture or 0, 0)
-        end
+        if id then SetPedComponentVariation(ped, id, data.drawable or 0, data.texture or 0, 0) end
     end
 end
 
@@ -96,29 +122,70 @@ end
 function LotusIntro.Scene.applyHeadBlend(ped, skinData)
     if not skinData or not skinData.headBlend then return end
     local b = skinData.headBlend
-    SetPedHeadBlendData(
-        ped,
+    SetPedHeadBlendData(ped,
         b.shapeFirst or 0, b.shapeSecond or 0, b.shapeThird or 0,
-        b.skinFirst or 0, b.skinSecond or 0, b.skinThird or 0,
+        b.skinFirst  or 0, b.skinSecond  or 0, b.skinThird  or 0,
         b.shapeMix or 0.5, b.skinMix or 0.5, b.thirdMix or 0.0,
-        false
-    )
+        false)
 end
 
--- Default fallback dla nowych graczy bez postaci
 function LotusIntro.Scene.applyDefaultSkin(ped, gender)
-    -- Minimal sensible default ‚Äî bia≈Ça koszulka, jeansy
-    SetPedComponentVariation(ped, 0, 0, 0, 0)   -- face
-    SetPedComponentVariation(ped, 2, 0, 0, 0)   -- hair
-    SetPedComponentVariation(ped, 3, 0, 0, 0)   -- torso
-    SetPedComponentVariation(ped, 4, 0, 0, 0)   -- legs
-    SetPedComponentVariation(ped, 6, 0, 0, 0)   -- shoes
-    SetPedComponentVariation(ped, 8, 15, 0, 0)  -- undershirt
-    SetPedComponentVariation(ped, 11, 15, 0, 0) -- torso2
+    SetPedDefaultComponentVariation(ped)
 end
 
 -- =====================================================================
--- Spawn player preview ped at crane edge
+-- Animacja siedzenia
+--
+-- Uzywamy animacji zweryfikowanych w dpemotes/rpemotes-reborn (open source).
+-- lib.playAnim() z ox_lib automatycznie laduje dict przed odtworzeniem,
+-- NIE musimy recznie wolac lib.requestAnimDict przed lib.playAnim.
+-- Docs: coxdocs.dev/ox_lib/Modules/PlayAnim/Client
+--
+-- Priorytet animacji:
+-- 1. anim@amb@business@bgen@bgen_no_work@ / sit_phone_phoneputdown_idle_nowork
+--    ? generyczne siedzenie na podlodze/krawedzi, basegame, loop, potwierdzone
+-- 2. switch@michael@sitting / idle
+--    ? Michael na lawce, basegame, potwierdzone w Pleb Masters (Roleplay/Sit Bench)
+-- 3. anim@amb@nightclub@lazlow@lo_alone@ / lowalone_base_laz
+--    ? siedzenie przy scianie, basegame, z dpemotes
+--
+-- animFlags=49 = LOOP (1) + UPPER_BODY (16) + ALLOW_ROTATION (32)
+-- Uzywamy flagi 1 (LOOP) ó najprostsza, dziala bez dodatkowych constraints
+-- =====================================================================
+local SIT_ANIMS = {
+    { dict = 'anim@amb@business@bgen@bgen_no_work@', clip = 'sit_phone_phoneputdown_idle_nowork' },
+    { dict = 'switch@michael@sitting',               clip = 'idle'                              },
+    { dict = 'anim@amb@nightclub@lazlow@lo_alone@',  clip = 'lowalone_base_laz'                 },
+}
+
+function LotusIntro.Scene.applyBestSitAnim(ped)
+    for _, entry in ipairs(SIT_ANIMS) do
+        -- lib.playAnim laduje dict automatycznie
+        local ok = pcall(lib.playAnim,
+            ped,
+            entry.dict,
+            entry.clip,
+            3.0,   -- blendInSpeed
+            -1.0,  -- blendOutSpeed (nigdy nie wygasa)
+            -1,    -- duration: nieskonczona
+            1,     -- animFlags: LOOP
+            0.0,   -- startPhase
+            false, -- phaseControlled
+            0,     -- controlFlags
+            false  -- overrideCloneUpdate
+        )
+        if ok then
+            debug('sit anim OK: ' .. entry.dict .. ' / ' .. entry.clip)
+            return true
+        end
+        debug('sit anim FAIL: ' .. entry.dict .. ', prÛbuje nastepny')
+    end
+    debug('WARN: zadna animacja siedzenia nie zadzialala')
+    return false
+end
+
+-- =====================================================================
+-- Spawn player preview ped
 -- =====================================================================
 function LotusIntro.Scene.spawnPlayerPed(skinData, gender)
     local modelName = (gender == 1) and 'mp_f_freemode_01' or 'mp_m_freemode_01'
@@ -128,12 +195,20 @@ function LotusIntro.Scene.spawnPlayerPed(skinData, gender)
         return nil
     end
 
-    local pos = Config.PlayerPed.coords
-    local ped = CreatePed(4, hash, pos.x, pos.y, pos.z - 1.0, Config.PlayerPed.heading, false, true)
+    local pos    = Config.PlayerPed.coords
+    -- coords pobrane z poziomu glowy gracza ? odejmujemy 1.0 dla stÛp
+    local spawnZ = pos.z - 1.0
+
+    local ped = CreatePed(4, hash, pos.x, pos.y, spawnZ, Config.PlayerPed.heading, false, true)
     if not DoesEntityExist(ped) then
-        debug('spawnPlayerPed FAIL: CreatePed returned invalid')
+        debug('spawnPlayerPed FAIL: CreatePed invalid')
         return nil
     end
+
+    -- Natychmiastowe zamrozenie na spawnZ
+    FreezeEntityPosition(ped, true)
+    SetEntityCoords(ped, pos.x, pos.y, spawnZ, false, false, false, false)
+    SetEntityHeading(ped, Config.PlayerPed.heading)
 
     SetEntityInvincible(ped, true)
     SetEntityCollision(ped, false, false)
@@ -141,9 +216,8 @@ function LotusIntro.Scene.spawnPlayerPed(skinData, gender)
     SetBlockingOfNonTemporaryEvents(ped, true)
     SetEntityAsMissionEntity(ped, true, true)
     SetPedFleeAttributes(ped, 0, false)
-    SetPedConfigFlag(ped, 32, true) -- ped u≈ºywa pe≈Çnych anim sets
+    SetPedConfigFlag(ped, 32, true)
 
-    -- Apply skin albo fallback
     if skinData then
         LotusIntro.Scene.applyHeadBlend(ped, skinData)
         LotusIntro.Scene.applyComponents(ped, skinData)
@@ -152,33 +226,41 @@ function LotusIntro.Scene.spawnPlayerPed(skinData, gender)
         LotusIntro.Scene.applyDefaultSkin(ped, gender or 0)
     end
 
-    -- Scenariusz "siedzenie z nogami w d√≥≈Ç"
+    -- Chwila zeby silnik zarejestrowal peda zanim odpalimy anim
     Wait(100)
     ClearPedTasks(ped)
-    Wait(100)
-    TaskStartScenarioInPlace(ped, Config.PlayerPed.scenario, 0, true)
+    LotusIntro.Scene.applyBestSitAnim(ped)
+
+    -- Zwolnij model ó ped trzyma wlasna referencje
+    SetModelAsNoLongerNeeded(hash)
 
     LotusIntro.Scene.setPlayerPed(ped)
-    debug('player ped spawned: handle=' .. ped .. ' model=' .. modelName)
+    debug('player ped spawned: ' .. ped .. ' @ ' .. pos.x .. ',' .. pos.y .. ',' .. spawnZ)
     return ped
 end
 
 -- =====================================================================
--- Spawn SWAT cop with weapon + aim at player ped
+-- Spawn SWAT cop
 -- =====================================================================
 function LotusIntro.Scene.spawnSwatCop(playerPed)
     local hash = LotusIntro.Scene.loadModelAsync(Config.SwatCop.model)
     if not hash then
-        debug('spawnSwatCop FAIL: model load failed (' .. Config.SwatCop.model .. ')')
+        debug('spawnSwatCop FAIL: ' .. Config.SwatCop.model)
         return nil
     end
 
-    local pos = Config.SwatCop.coords
-    local cop = CreatePed(4, hash, pos.x, pos.y, pos.z - 1.0, Config.SwatCop.heading, false, true)
+    local pos    = Config.SwatCop.coords
+    local spawnZ = pos.z - 1.0
+
+    local cop = CreatePed(4, hash, pos.x, pos.y, spawnZ, Config.SwatCop.heading, false, true)
     if not DoesEntityExist(cop) then
-        debug('spawnSwatCop FAIL: CreatePed returned invalid')
+        debug('spawnSwatCop FAIL: CreatePed invalid')
         return nil
     end
+
+    FreezeEntityPosition(cop, true)
+    SetEntityCoords(cop, pos.x, pos.y, spawnZ, false, false, false, false)
+    SetEntityHeading(cop, Config.SwatCop.heading)
 
     SetEntityInvincible(cop, true)
     SetPedCanRagdoll(cop, false)
@@ -186,33 +268,96 @@ function LotusIntro.Scene.spawnSwatCop(playerPed)
     SetEntityAsMissionEntity(cop, true, true)
     SetPedAccuracy(cop, 100)
 
-    -- Daj bro≈Ñ
     GiveWeaponToPed(cop, GetHashKey(Config.SwatCop.weapon), 250, false, true)
 
-    -- Aim na peda gracza
     if playerPed and DoesEntityExist(playerPed) then
         TaskAimGunAtEntity(cop, playerPed, -1, false)
     end
 
+    SetModelAsNoLongerNeeded(hash)
+
     entities.swatCop = cop
-    debug('SWAT cop spawned: handle=' .. cop)
+    debug('SWAT cop spawned: ' .. cop)
     return cop
 end
 
 -- =====================================================================
--- Spawn police helicopter (hovering, searchlight, siren)
+-- Searchlight ó DrawSpotLightWithShadow
+--
+-- SetVehicleSearchlight() bez kierowcy w helikopterze NIE DZIALA ó
+-- native wymaga pilota do celowania. Zamiast tego renderujemy
+-- DrawSpotLightWithShadow co klatke z pozycji helikoptera w kierunku
+-- gracza. Efekt identyczny wizualnie, dziala bez pilota.
+-- =====================================================================
+local searchlightActive = false
+
+local function startSearchlightTracking(heli, targetPed)
+    if not Config.Helicopter.searchlight then return end
+    searchlightActive = true
+
+    CreateThread(function()
+        while searchlightActive do
+            if not DoesEntityExist(heli) then break end
+
+            -- Odswiez referencje do peda (moze sie zmienic przy crossGenderSwap)
+            local target = entities.playerPed or targetPed
+
+            if target and DoesEntityExist(target) then
+                local heliPos   = GetEntityCoords(heli)
+                local targetPos = GetEntityCoords(target)
+
+                -- Wektor kierunkowy heli ? gracz (znormalizowany)
+                local dx  = targetPos.x - heliPos.x
+                local dy  = targetPos.y - heliPos.y
+                local dz  = targetPos.z - heliPos.z
+                local len = math.sqrt(dx*dx + dy*dy + dz*dz)
+                if len > 0.1 then
+                    dx = dx / len
+                    dy = dy / len
+                    dz = dz / len
+                end
+
+                -- DrawSpotLightWithShadow(x,y,z, dirX,dirY,dirZ, r,g,b,
+                --   distance, brightness, roundness, radius, falloff, shadowId)
+                DrawSpotLightWithShadow(
+                    heliPos.x, heliPos.y, heliPos.z,  -- zrÛdlo: pozycja helikoptera
+                    dx, dy, dz,                         -- kierunek: normalizowany wektor
+                    255, 255, 220,                      -- kolor: cieple biale (R,G,B)
+                    120.0,                              -- distance: zasieg wiazki
+                    10.0,                               -- brightness
+                    0.0,                                -- roundness
+                    8.0,                                -- radius: szerokosc stozka
+                    35.0,                               -- falloff
+                    10                                  -- shadowId (unikalny per zrÛdlo)
+                )
+            end
+
+            Wait(0)
+        end
+        debug('searchlight tracking stopped')
+    end)
+
+    debug('searchlight tracking started (DrawSpotLightWithShadow)')
+end
+
+function LotusIntro.Scene.stopSearchlightTracking()
+    searchlightActive = false
+end
+
+-- =====================================================================
+-- Spawn helicopter
 -- =====================================================================
 function LotusIntro.Scene.spawnHelicopter()
     local hash = LotusIntro.Scene.loadModelAsync(Config.Helicopter.model)
     if not hash then
-        debug('spawnHelicopter FAIL: ' .. Config.Helicopter.model .. ' load failed ‚Äî DEGRADED scene without heli')
+        debug('spawnHelicopter FAIL: DEGRADED without heli')
         return nil
     end
 
-    local pos = Config.Helicopter.coords
+    local pos  = Config.Helicopter.coords
     local heli = CreateVehicle(hash, pos.x, pos.y, pos.z, Config.Helicopter.heading, false, true)
     if not DoesEntityExist(heli) then
-        debug('spawnHelicopter FAIL: CreateVehicle returned invalid')
+        debug('spawnHelicopter FAIL: CreateVehicle invalid')
         return nil
     end
 
@@ -222,20 +367,32 @@ function LotusIntro.Scene.spawnHelicopter()
     SetEntityInvincible(heli, true)
     SetEntityAsMissionEntity(heli, true, true)
 
-    if Config.Helicopter.searchlight then
-        SetVehicleSearchlight(heli, true, true)
-    end
-    if Config.Helicopter.siren then
-        SetVehicleSiren(heli, true)
-    end
+    -- Searchlight: obslugiwany przez DrawSpotLightWithShadow w startSearchlightTracking()
+    -- SetVehicleSearchlight bez kierowcy nie dziala ó pomijamy
+
+    if Config.Helicopter.siren then SetVehicleSiren(heli, true) end
+
+    SetModelAsNoLongerNeeded(hash)
 
     entities.helicopter = heli
-    debug('helicopter spawned: handle=' .. heli)
+    debug('helicopter spawned: ' .. heli)
+
+    -- Uruchom tracking searchlightu po spawnie gracza
+    -- (wywolane z main.lua po spawnPlayerPed)
     return heli
 end
 
+-- Wywolaj PO spawnPlayerPed zeby miec referencje do peda
+function LotusIntro.Scene.startSearchlightOnPlayer()
+    local heli = entities.helicopter
+    local ped  = entities.playerPed
+    if not heli or not ped then return end
+    if not DoesEntityExist(heli) or not DoesEntityExist(ped) then return end
+    startSearchlightTracking(heli, ped)
+end
+
 -- =====================================================================
--- World state: time, weather, wind override
+-- World state
 -- =====================================================================
 function LotusIntro.Scene.setupWorldState()
     NetworkOverrideClockTime(Config.WorldState.timeH, Config.WorldState.timeM, 0)
@@ -243,11 +400,11 @@ function LotusIntro.Scene.setupWorldState()
     SetWeatherTypePersist(Config.WorldState.weather)
     SetWeatherTypeNow(Config.WorldState.weather)
     ClearOverrideWeather()
-    SetWeatherTypePersist(Config.WorldState.weather)  -- redundant safety
+    SetWeatherTypePersist(Config.WorldState.weather)
     SetWind(0.0)
     SetWindSpeed(0.0)
     SetWindDirection(0.0)
-    debug('world state set: time=' .. Config.WorldState.timeH .. ':00 weather=' .. Config.WorldState.weather)
+    debug('world state: ' .. Config.WorldState.timeH .. ':00 ' .. Config.WorldState.weather)
 end
 
 function LotusIntro.Scene.clearWorldState()
@@ -258,13 +415,25 @@ function LotusIntro.Scene.clearWorldState()
 end
 
 -- =====================================================================
--- World population disable loop (per-frame multiplier zero)
+-- World population disable loop
+-- =====================================================================
+-- =====================================================================
+-- World population disable loop + world state enforce
+--
+-- OPTYMALIZACJA: Dwa osobne watki z rÛznymi interwalami:
+-- 1. Population disable ó Wait(0) bo SetXxxDensityMultiplierThisFrame
+--    musi byc wywolywane co klatke (per-frame multiplier, resetuje sie)
+-- 2. Czas i pogoda ó Wait(1000) wystarczy. NetworkOverrideClockTime
+--    i SetWeatherTypePersist nie resetuja sie co klatke ó wywolanie
+--    raz na sekunde w zupelnosci wystarczy zeby zablokowac qbx weather
+--    sync ktÛry dziala co kilka sekund.
 -- =====================================================================
 function LotusIntro.Scene.startWorldPopulationDisableLoop()
     if worldPopActive then return end
     worldPopActive = true
 
-    worldPopThread = CreateThread(function()
+    -- Watek 1: population ó musi byc Wait(0)
+    CreateThread(function()
         while worldPopActive do
             SetPedDensityMultiplierThisFrame(0.0)
             SetVehicleDensityMultiplierThisFrame(0.0)
@@ -274,17 +443,27 @@ function LotusIntro.Scene.startWorldPopulationDisableLoop()
             Wait(0)
         end
     end)
-    debug('world pop disable loop started')
+
+    -- Watek 2: czas i pogoda ó Wait(1000) wystarczy
+    CreateThread(function()
+        while worldPopActive do
+            NetworkOverrideClockTime(Config.WorldState.timeH, Config.WorldState.timeM, 0)
+            SetWeatherTypePersist(Config.WorldState.weather)
+            SetWeatherTypeNowPersist(Config.WorldState.weather)
+            Wait(0)
+        end
+    end)
+
+    debug('pop disable loop + world state enforce started')
 end
 
 function LotusIntro.Scene.stopWorldPopulationDisableLoop()
     worldPopActive = false
-    worldPopThread = nil
-    debug('world pop disable loop stopped')
+    debug('pop disable loop stopped')
 end
 
 -- =====================================================================
--- Pre-streaming scene area (eliminates texture flicker)
+-- Pre-streaming
 -- =====================================================================
 function LotusIntro.Scene.preStreamSceneArea()
     local p = Config.PlayerPed.coords
@@ -294,22 +473,17 @@ function LotusIntro.Scene.preStreamSceneArea()
         Wait(0)
     end
     NewLoadSceneStop()
-    if IsNewLoadSceneLoaded() then
-        debug('pre-stream OK')
-    else
-        debug('pre-stream TIMEOUT ‚Äî degraded')
-    end
+    debug(IsNewLoadSceneLoaded() and 'pre-stream OK' or 'pre-stream TIMEOUT')
 end
 
 -- =====================================================================
--- Real player ped ‚Äî hide off-map during cutscene, restore after
+-- Real player ped
 -- =====================================================================
 function LotusIntro.Scene.hideRealPlayerPed()
     if realPlayerHidden then return end
     realPlayerHidden = true
-
     local realPed = PlayerPedId()
-    local off = Config.RealPlayer.offMapCoords
+    local off     = Config.RealPlayer.offMapCoords
     SetEntityCoords(realPed, off.x, off.y, off.z, false, false, false, false)
     SetEntityVisible(realPed, false, false)
     SetEntityAlpha(realPed, 0, false)
@@ -317,14 +491,15 @@ function LotusIntro.Scene.hideRealPlayerPed()
     SetEntityInvincible(realPed, true)
     SetEntityCollision(realPed, false, false)
     SetPlayerInvincible(PlayerId(), true)
-    debug('real player hidden + offmap')
+    debug('real player hidden')
 end
 
-function LotusIntro.Scene.restoreRealPlayerPed()
+function LotusIntro.Scene.restoreRealPlayerPed(safeCoords)
     if not realPlayerHidden then return end
     realPlayerHidden = false
-
     local realPed = PlayerPedId()
+    local coords  = safeCoords or Config.PlayerPed.coords
+    SetEntityCoords(realPed, coords.x, coords.y, coords.z, false, false, false, false)
     SetEntityVisible(realPed, true, false)
     SetEntityAlpha(realPed, 255, false)
     ResetEntityAlpha(realPed)
@@ -336,15 +511,25 @@ function LotusIntro.Scene.restoreRealPlayerPed()
 end
 
 -- =====================================================================
--- Full scene teardown (called by main.lua on charselect confirm or onResourceStop)
+-- Teardown
 -- =====================================================================
 function LotusIntro.Scene.teardownScene()
     debug('teardownScene START')
 
-    -- Stop world pop loop
     LotusIntro.Scene.stopWorldPopulationDisableLoop()
+    LotusIntro.Scene.stopSearchlightTracking()
+    LotusIntro.Scene.clearFocusArea()
 
-    -- Delete spawned entities (kolejno≈õƒá: cop ‚Üí ped ‚Üí heli ≈ºeby cop nie szuka≈Ç aim target)
+    -- Zwolnij anim dicts zaladowane przez lib.requestAnimDict
+    -- (lib.playAnim laduje automatycznie ale nie zwalnia ó robimy to sami)
+    releaseAllAnimDicts()
+
+    local safeCoords = nil
+    if entities.playerPed and DoesEntityExist(entities.playerPed) then
+        local c = GetEntityCoords(entities.playerPed)
+        safeCoords = vector3(c.x, c.y, c.z)
+    end
+
     if entities.swatCop and DoesEntityExist(entities.swatCop) then
         ClearPedTasks(entities.swatCop)
         DeleteEntity(entities.swatCop)
@@ -362,11 +547,8 @@ function LotusIntro.Scene.teardownScene()
     end
     entities.helicopter = nil
 
-    -- Clear world overrides
     LotusIntro.Scene.clearWorldState()
-
-    -- Restore real player
-    LotusIntro.Scene.restoreRealPlayerPed()
+    LotusIntro.Scene.restoreRealPlayerPed(safeCoords)
 
     debug('teardownScene DONE')
 end

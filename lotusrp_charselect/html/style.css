@@ -36,6 +36,8 @@ html, body {
   position: fixed;
   inset: 0;
   display: flex;
+  /* FIX: panel po PRAWEJ stronie */
+  justify-content: flex-end;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.7s var(--ease), visibility 0.7s var(--ease);
@@ -53,7 +55,9 @@ html, body {
   width: 390px;
   height: 100vh;
   background: var(--bg-panel);
-  border-right: 1px solid var(--red-border);
+  /* FIX: border po LEWEJ stronie (panel jest po prawej) */
+  border-left: 1px solid var(--red-border);
+  border-right: none;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -71,21 +75,21 @@ html, body {
   opacity: 0.6;
 }
 
-/* left accent line */
+/* FIX: accent line po PRAWEJ stronie panelu */
 .panel::after {
   content: '';
   position: absolute;
-  left: 0; top: 80px; bottom: 80px;
+  right: 0; top: 80px; bottom: 80px;
   width: 2px;
   background: linear-gradient(180deg, transparent, var(--red) 30%, var(--red) 70%, transparent);
   opacity: 0.55;
   z-index: 1;
 }
 
-/* red glow blob top-left */
+/* FIX: red glow blob — top-right zamiast top-left */
 .panel__glow {
   position: absolute;
-  top: -120px; left: -120px;
+  top: -120px; right: -120px;
   width: 380px; height: 380px;
   background: var(--red);
   filter: blur(180px);
@@ -95,7 +99,6 @@ html, body {
   border-radius: 50%;
 }
 
-/* inner content above noise */
 .panel > *:not(.panel__glow) { position: relative; z-index: 2; }
 
 /* ─── HEADER ──────────────────────────────────── */
@@ -116,14 +119,9 @@ html, body {
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
-.header__badge svg {
-  width: 19px; height: 19px;
-  fill: white;
-}
+.header__badge svg { width: 19px; height: 19px; fill: white; }
 
-.header__meta {
-  display: flex; flex-direction: column; gap: 1px;
-}
+.header__meta { display: flex; flex-direction: column; gap: 1px; }
 .header__eyebrow {
   font-size: 9px; font-weight: 700;
   letter-spacing: 3px; color: var(--red);
@@ -136,19 +134,14 @@ html, body {
 }
 
 /* ─── SLOTS ───────────────────────────────────── */
-.slots-row {
-  padding: 18px 28px 14px;
-  flex-shrink: 0;
-}
+.slots-row { padding: 18px 28px 14px; flex-shrink: 0; }
 .slots-eyebrow {
   font-size: 9px; font-weight: 700;
   letter-spacing: 2.5px; color: var(--text-muted);
   text-transform: uppercase;
   margin-bottom: 10px;
 }
-.slots {
-  display: flex; gap: 10px;
-}
+.slots { display: flex; gap: 10px; }
 
 .slot {
   position: relative;
@@ -174,8 +167,6 @@ html, body {
   background: rgba(255,64,88,0.07);
   color: var(--text-sub);
 }
-
-/* active slot dot indicator */
 .slot.is-active::after {
   content: '';
   position: absolute;
@@ -190,7 +181,8 @@ html, body {
 .divider {
   height: 1px;
   margin: 0 28px;
-  background: linear-gradient(90deg, var(--red) 0%, rgba(255,64,88,0.08) 70%, transparent 100%);
+  /* FIX: gradient od prawej do lewej (panel jest po prawej) */
+  background: linear-gradient(270deg, var(--red) 0%, rgba(255,64,88,0.08) 70%, transparent 100%);
   flex-shrink: 0;
 }
 
@@ -206,11 +198,11 @@ html, body {
   align-items: center;
 }
 
-/* Empty state */
 .empty-state {
   flex: 1;
   display: flex; flex-direction: column;
   justify-content: center; gap: 8px;
+  align-items: center; text-align: center;
 }
 .empty-state__title {
   font-size: 26px; font-weight: 900;
@@ -230,6 +222,7 @@ html, body {
   color: var(--text);
   letter-spacing: -0.5px;
   line-height: 1.15;
+  text-align: center;
   animation: fadeUp 0.35s var(--ease) both;
 }
 
@@ -238,6 +231,7 @@ html, body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 9px;
+  width: 100%;
 }
 
 .detail-card {
@@ -262,7 +256,6 @@ html, body {
   stroke: var(--red); fill: none;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
-
 .detail-card__label {
   font-size: 9px; font-weight: 700;
   letter-spacing: 2px; color: var(--text-muted);
@@ -274,7 +267,6 @@ html, body {
 }
 .detail-card--money .detail-card__value { color: var(--green); }
 
-/* animation delay for cards */
 .details-grid .detail-card:nth-child(1) { animation-delay: 0.04s; }
 .details-grid .detail-card:nth-child(2) { animation-delay: 0.08s; }
 .details-grid .detail-card:nth-child(3) { animation-delay: 0.12s; }
@@ -330,7 +322,6 @@ html, body {
   color: var(--text);
   transform: translateY(-1px);
 }
-
 .btn svg { flex-shrink: 0; }
 
 /* ─── TOAST ───────────────────────────────────── */
@@ -354,59 +345,50 @@ html, body {
   transform: translateX(-50%) translateY(0);
 }
 
-
 /* ─── ANIMATIONS ──────────────────────────────── */
 @keyframes fadeUp {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.details-grid { width: 100%; }
-.char-name { text-align: center; }
-.empty-state { align-items: center; text-align: center; }
-.slots-row { display: flex; flex-direction: column; align-items: center; }
-
-/* ── PANEL SLIDE-IN ── */
-@keyframes slideInLeft {
-  from {
-    transform: translateX(-100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+/* ─── PANEL SLIDE-IN Z PRAWEJ — SPRING ──────────
+   Animacja w 3 fazach:
+   1. 0–60%:  panel wpada z prawej (translateX 100%→-6%) + lekki overshoot
+   2. 60–80%: cofa się z overshoot (-6%→3%)
+   3. 80–100%: osiada na 0 (spring damping)
+   Efekt: wejście z impetem + sprężynowe zatrzymanie
+   ─────────────────────────────────────────────── */
+@keyframes slideInRight {
+  0%   { transform: translateX(100%); opacity: 0;   }
+  10%  { opacity: 1; }
+  60%  { transform: translateX(-6%);  opacity: 1;   }
+  75%  { transform: translateX(3%);   opacity: 1;   }
+  88%  { transform: translateX(-1.5%);opacity: 1;   }
+  100% { transform: translateX(0);    opacity: 1;   }
 }
 
-@keyframes slideInLeftFade {
-  0%   { transform: translateX(-100%); opacity: 0; }
-  60%  { opacity: 1; }
-  100% { transform: translateX(0);     opacity: 1; }
-}
-
-/* Panel starts hidden off-screen */
+/* Panel startuje poza ekranem po PRAWEJ */
 .panel {
-  transform: translateX(-100%);
+  transform: translateX(100%);
   opacity: 0;
 }
 
-/* When app is visible, animate panel in */
+/* Gdy app widoczny — animacja spring z prawej */
 #app.is-visible .panel {
-  animation: slideInLeftFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: slideInRight 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* ─── Cross-gender preview swap mask (lotusrp_intro) ─────────────── */
-/* Krótkie zaczernienie ekranu maskujące M↔F respawn peda. */
+/* ─── Cross-gender preview swap mask ─────────── */
 #preview-swap-mask {
-    position: fixed;
-    inset: 0;
-    background: black;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity linear;
-    z-index: 99999;
+  position: fixed;
+  inset: 0;
+  background: black;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity linear;
+  z-index: 99999;
 }
+#preview-swap-mask.fade-in { opacity: 1; }
 
-#preview-swap-mask.fade-in {
-    opacity: 1;
-}
+/* Layout helpers */
+.slots-row { display: flex; flex-direction: column; align-items: center; }

@@ -3,13 +3,15 @@ LotusIntro.Appearance = {}
 
 local lastUpdateAt = 0
 
+local LEDGE_ANIM_DICT = 'switch@franklin@sitting_with_legs_dangling'
+local LEDGE_ANIM_NAME = 'sit'
+
 local function debug(msg)
     if Config.Debug then
         print('[lotusrp_intro:appearance] ' .. tostring(msg))
     end
 end
 
--- Returns true jeśli rate limit pozwala, false jeśli za szybko
 local function checkRateLimit()
     local now = GetGameTimer()
     if now - lastUpdateAt < Config.PlayerPed.appearanceUpdateRateLimitMs then
@@ -19,13 +21,27 @@ local function checkRateLimit()
     return true
 end
 
+local function applyLedgeAnim(ped)
+    if not HasAnimDictLoaded(LEDGE_ANIM_DICT) then
+        RequestAnimDict(LEDGE_ANIM_DICT)
+        local deadline = GetGameTimer() + 2000
+        while not HasAnimDictLoaded(LEDGE_ANIM_DICT) and GetGameTimer() < deadline do
+            Wait(50)
+        end
+    end
+    if HasAnimDictLoaded(LEDGE_ANIM_DICT) then
+        TaskPlayAnim(ped, LEDGE_ANIM_DICT, LEDGE_ANIM_NAME,
+            2.0, -1.0, -1, 1 | 16, 0.0, false, false, false)
+    end
+end
+
 function LotusIntro.Appearance.updatePreviewPed(skinData, gender)
     if not checkRateLimit() then
         debug('rate limited')
         return false
     end
 
-    local entities = LotusIntro.Scene.getEntitiesAll()
+    local entities   = LotusIntro.Scene.getEntitiesAll()
     local previewPed = entities.playerPed
 
     if not previewPed or not DoesEntityExist(previewPed) then
@@ -38,7 +54,6 @@ function LotusIntro.Appearance.updatePreviewPed(skinData, gender)
     local targetModel = GetHashKey(targetModelName)
 
     if currentModel == targetModel then
-        -- TA SAMA PŁEĆ → component swap, instant, ped siedzi dalej
         if skinData then
             LotusIntro.Scene.applyHeadBlend(previewPed, skinData)
             LotusIntro.Scene.applyComponents(previewPed, skinData)
@@ -50,29 +65,23 @@ function LotusIntro.Appearance.updatePreviewPed(skinData, gender)
         return true
     end
 
-    -- M↔F swap (Task 12)
     return LotusIntro.Appearance.crossGenderSwap(previewPed, skinData, gender, targetModel)
 end
 
 function LotusIntro.Appearance.crossGenderSwap(oldPed, skinData, gender, targetModel)
-    -- Models są preloaded → instant CreatePed
     if not HasModelLoaded(targetModel) then
-        debug('crossGenderSwap WARN: target model nie jest preloaded, request now')
+        debug('crossGenderSwap: target model not preloaded, requesting')
         local hash = LotusIntro.Scene.loadModelAsync(targetModel, 1000)
         if not hash then
-            debug('crossGenderSwap FAIL: target model load failed')
+            debug('crossGenderSwap FAIL: model load failed')
             return false
         end
     end
 
-    -- Mikro NUI fade żeby zamaskować swap
-    SendNUIMessage({
-        action = 'previewSwapMask',
-        durationMs = 150,
-    })
+    SendNUIMessage({ action = 'previewSwapMask', durationMs = 150 })
 
-    local pos = Config.PlayerPed.coords
-    local newPed = CreatePed(4, targetModel, pos.x, pos.y, pos.z - 1.0, Config.PlayerPed.heading, false, true)
+    local pos    = Config.PlayerPed.coords
+    local newPed = CreatePed(4, targetModel, pos.x, pos.y, pos.z - 0.5, Config.PlayerPed.heading, false, true)
 
     if not DoesEntityExist(newPed) then
         debug('crossGenderSwap FAIL: CreatePed invalid')
@@ -81,13 +90,13 @@ function LotusIntro.Appearance.crossGenderSwap(oldPed, skinData, gender, targetM
 
     SetEntityInvincible(newPed, true)
     SetEntityCollision(newPed, false, false)
+    FreezeEntityPosition(newPed, true)
     SetPedCanRagdoll(newPed, false)
     SetBlockingOfNonTemporaryEvents(newPed, true)
     SetEntityAsMissionEntity(newPed, true, true)
     SetPedFleeAttributes(newPed, 0, false)
     SetPedConfigFlag(newPed, 32, true)
 
-    -- Apply skin
     if skinData then
         LotusIntro.Scene.applyHeadBlend(newPed, skinData)
         LotusIntro.Scene.applyComponents(newPed, skinData)
@@ -96,29 +105,25 @@ function LotusIntro.Appearance.crossGenderSwap(oldPed, skinData, gender, targetM
         LotusIntro.Scene.applyDefaultSkin(newPed, gender)
     end
 
-    -- Anim na nowym
+    -- Odtwórz ten sam ledge-sit anim na nowym pedzie
     Wait(50)
-    ClearPedTasks(newPed)
-    Wait(50)
-    TaskStartScenarioInPlace(newPed, Config.PlayerPed.scenario, 0, true)
+    applyLedgeAnim(newPed)
 
-    -- Cop musi przekierować aim na nowego peda
+    -- Cop celuje w nowego peda
     local entities = LotusIntro.Scene.getEntitiesAll()
     if entities.swatCop and DoesEntityExist(entities.swatCop) then
         ClearPedTasks(entities.swatCop)
         TaskAimGunAtEntity(entities.swatCop, newPed, -1, false)
     end
 
-    -- Aktualizuj referencję
     LotusIntro.Scene.setPlayerPed(newPed)
 
-    -- Dopiero teraz: usuń starego peda
     Wait(100)
     if DoesEntityExist(oldPed) then
         ClearPedTasks(oldPed)
         DeleteEntity(oldPed)
     end
 
-    debug('crossGenderSwap done: oldHandle=' .. oldPed .. ' newHandle=' .. newPed)
+    debug('crossGenderSwap done: old=' .. oldPed .. ' new=' .. newPed)
     return true
 end

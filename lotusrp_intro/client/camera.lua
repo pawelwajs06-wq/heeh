@@ -1,9 +1,9 @@
 LotusIntro = LotusIntro or {}
 LotusIntro.Camera = {}
 
-local cams = {}  -- list of created cameras for cleanup
+local cams = {}
 local currentCam = nil
-local sceneCameraHandle = nil  -- final cam (W3) handed off to charselect
+local sceneCameraHandle = nil
 
 local function debug(msg)
     if Config.Debug then
@@ -20,30 +20,37 @@ function LotusIntro.Camera.createWaypoint(coords, fov, lookAt)
     return cam
 end
 
-function LotusIntro.Camera.startCutscene()
-    local wps = Config.Camera.waypoints
+-- FIX C1: Oddzielone od flyDroneSequence — woła się PRZED DoScreenFadeIn
+function LotusIntro.Camera.prepareCameras()
+    local wps    = Config.Camera.waypoints
     local lookAt = Config.Camera.lookAt
 
-    -- Create all 3 cams upfront
     local cam1 = LotusIntro.Camera.createWaypoint(wps[1].coords, wps[1].fov, lookAt)
     local cam2 = LotusIntro.Camera.createWaypoint(wps[2].coords, wps[2].fov, lookAt)
     local cam3 = LotusIntro.Camera.createWaypoint(wps[3].coords, wps[3].fov, lookAt)
 
-    -- Activate W1
     SetCamActive(cam1, true)
     RenderScriptCams(true, false, 0, true, true)
-    currentCam = cam1
-    debug('startCutscene: cam1 active at W1')
+    currentCam        = cam1
+    sceneCameraHandle = cam3
 
+    debug('prepareCameras: W1 active, all 3 cams ready')
     return cam1, cam2, cam3
 end
 
--- Główny "drone flight" — blocking, returns when reaches W3
+function LotusIntro.Camera.startCutscene()
+    if #cams >= 3 then
+        debug('startCutscene: cameras already prepared, reusing')
+        return cams[1], cams[2], cams[3]
+    end
+    return LotusIntro.Camera.prepareCameras()
+end
+
 function LotusIntro.Camera.flyDroneSequence(skipFlag)
     local cam1, cam2, cam3 = LotusIntro.Camera.startCutscene()
     sceneCameraHandle = cam3
 
-    -- Segment 1: W1 → W2 (Config.Camera.segmentDurations[1] = 2000ms)
+    -- Segment 1: W1 → W2
     SetCamActiveWithInterp(cam2, cam1, Config.Camera.segmentDurations[1], 1, 1)
     local seg1Start = GetGameTimer()
     while GetGameTimer() - seg1Start < Config.Camera.segmentDurations[1] do
@@ -55,7 +62,7 @@ function LotusIntro.Camera.flyDroneSequence(skipFlag)
     end
     currentCam = cam2
 
-    -- Segment 2: W2 → W3 (3000ms)
+    -- Segment 2: W2 → W3
     SetCamActiveWithInterp(cam3, cam2, Config.Camera.segmentDurations[2], 1, 1)
     local seg2Start = GetGameTimer()
     while GetGameTimer() - seg2Start < Config.Camera.segmentDurations[2] do
@@ -71,7 +78,6 @@ function LotusIntro.Camera.flyDroneSequence(skipFlag)
     return cam3, false
 end
 
--- Skip case: teleport camera to W3 instant (after fade)
 function LotusIntro.Camera.teleportToFinal()
     if not sceneCameraHandle then
         local wp3 = Config.Camera.waypoints[3]

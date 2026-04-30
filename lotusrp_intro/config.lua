@@ -7,9 +7,8 @@ Config.RoutingBucket = {
 }
 
 Config.PlayerPed = {
-    coords = vector3(-171.7930, -1002.9616, 296.2059),
-    heading = 39.49,
-    scenario = 'WORLD_HUMAN_SIT_LEDGE',
+    coords = vector3(-171.2204, -1003.4807, 296.2054),
+    heading = 28.25,
     defaultModel = 'mp_m_freemode_01',
     appearanceUpdateRateLimitMs = 200,
 }
@@ -35,21 +34,22 @@ Config.Camera = {
         { coords = vector3(-188.1336, -975.0428, 303.0235), fov = 50.0 },
         { coords = vector3(-174.1641, -998.8011, 297.2723), fov = 40.0 },
     },
-    lookAt = vector3(-171.7930, -1002.9616, 296.2059),
+    lookAt = vector3(-171.2204, -1003.4807, 296.2054),
     segmentDurations = { 2000, 3000 },
     fadeInMs = 400,
     fadeOutMs = 600,
 }
 
 Config.WorldState = {
-    timeH = 17,
+    -- NOC: 23:00, bezchmurna zeby gwiazdy byly widoczne i searchlight efektowny
+    timeH = 23,
     timeM = 0,
-    weather = 'EXTRASUNNY',
+    weather = 'CLEAR',
 }
 
 Config.Streaming = {
-    preStreamRadius = 60.0,
-    preStreamTimeoutMs = 5000,
+    preStreamRadius = 120.0,
+    preStreamTimeoutMs = 8000,
     modelLoadTimeoutMs = 5000,
 }
 

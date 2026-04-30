@@ -10,9 +10,11 @@ dependencies {
     'lotusrp_splash',
     'qbx_core',
     'oxmysql',
+    'ox_lib',
 }
 
 shared_scripts {
+    '@ox_lib/init.lua',
     'config.lua',
 }
 
