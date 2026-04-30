@@ -97,11 +97,13 @@ RegisterNUICallback('SelectSpawn', function(data, cb)
 end)
 
 -- =====================================================================
--- Spawn execution — delegate to FiveM's built-in spawnmanager resource
--- (qbx_core uses this same pattern in client/character.lua). It handles
--- collision loading, ground placement, and screen fading internally —
--- much more robust than rolling our own.
+-- Spawn execution — qbx_core pattern (events.lua lines 80-135).
+-- Iterates Z from 825 → 0 finding the first valid ground geometry,
+-- preceded by NewLoadSceneStart + collision wait at each Z. This is
+-- the bulletproof anti-fall-through-map pattern.
 -- =====================================================================
+local Z_SCAN_START = 825.0  -- start above the highest map geometry
+
 AddEventHandler('lotusrp:client:doSpawn', function(locationId)
     if locationId == 'last' then
         TriggerEvent('qb-spawn:client:setupSpawns', 'lastLocation')
@@ -116,44 +118,71 @@ AddEventHandler('lotusrp:client:doSpawn', function(locationId)
         return
     end
 
+    print(('[lotus-skin] doSpawn: target=%s coords=(%.2f, %.2f, %.2f) heading=%.1f')
+        :format(tostring(locationId), target.x, target.y, target.z, target.w or 0.0))
+
     DoScreenFadeOut(500)
     while not IsScreenFadedOut() do Wait(0) end
 
-    -- Reset leftover state from intro flow / skin creator preview
     local ped = cache.ped
-    FreezeEntityPosition(ped, false)
+    local x, y = target.x, target.y
+    local heading = target.w or 0.0
+
+    -- Reset leftover state from intro flow / skin creator preview
     SetEntityInvincible(ped, false)
     SetEntityVisible(ped, true, false)
     SetEntityCollision(ped, true, true)
     SetPlayerControl(PlayerId(), true, 0)
 
-    -- spawnmanager handles streaming + ground placement reliably.
-    -- Wrapped in pcall in case the resource isn't started (rare but possible).
-    local ok = pcall(function()
-        exports.spawnmanager:spawnPlayer({
-            x       = target.x,
-            y       = target.y,
-            z       = target.z,
-            heading = target.w or 0.0,
-        })
-    end)
+    -- Freeze during scan so the player doesn't float during teleport
+    FreezeEntityPosition(ped, true)
 
-    if not ok then
-        -- Fallback: manual teleport (less reliable but better than nothing)
-        print('[lotus-skin] doSpawn: spawnmanager unavailable, using manual fallback')
-        RequestCollisionAtCoord(target.x, target.y, target.z)
-        NewLoadSceneStart(target.x, target.y, target.z, 0.0, 0.0, 0.0, 50.0, 0)
-        SetEntityCoords(ped, target.x, target.y, target.z, false, false, false, true)
-        SetEntityHeading(ped, target.w or 0.0)
-        local deadline = GetGameTimer() + 5000
-        while not HasCollisionLoadedAroundEntity(ped) and GetGameTimer() < deadline do
+    local found = false
+    local groundZ
+    for i = Z_SCAN_START, 0, -25.0 do
+        local z = i
+        if (i % 2) ~= 0 then
+            z = Z_SCAN_START - i  -- alternate to find ground faster
+        end
+
+        NewLoadSceneStart(x, y, z, x, y, z, 50.0, 0)
+        local curTime = GetGameTimer()
+        while IsNetworkLoadingScene() do
+            if GetGameTimer() - curTime > 1000 then break end
             Wait(0)
         end
         NewLoadSceneStop()
-        DoScreenFadeIn(500)
+
+        SetEntityCoords(ped, x, y, z, false, false, false, false)
+
+        while not HasCollisionLoadedAroundEntity(ped) do
+            RequestCollisionAtCoord(x, y, z)
+            if GetGameTimer() - curTime > 1000 then break end
+            Wait(0)
+        end
+
+        found, groundZ = GetGroundZFor_3dCoord(x, y, z, false)
+        if found then
+            Wait(0)
+            SetEntityCoords(ped, x, y, groundZ, false, false, false, false)
+            print(('[lotus-skin] doSpawn: ground found at Z=%.2f after probing Z=%.2f'):format(groundZ, z))
+            break
+        end
+        Wait(0)
     end
 
-    -- Notify resources that depend on player-loaded signals (qbx_core, etc.)
+    if not found then
+        -- Last-resort fallback: place at configured Z anyway, even if collision didn't confirm.
+        print('[lotus-skin] doSpawn: WARN no ground found in Z scan, using configured Z=' .. tostring(target.z))
+        SetEntityCoords(ped, x, y, target.z, false, false, false, true)
+    end
+
+    SetEntityHeading(ped, heading)
+    FreezeEntityPosition(ped, false)
+
+    DoScreenFadeIn(500)
+
+    -- Notify resources that depend on player-loaded signals
     TriggerEvent('QBCore:Client:OnPlayerLoaded')
 
     lib.notify({
